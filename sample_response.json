@@ -1,0 +1,35 @@
+{
+  "choices":[
+    {
+      "finish_reason":"stop",
+      "index":0,
+      "message":{
+        "role":"assistant",
+        "content":"blablablabla"
+      }
+    }],
+  "created":1793983826,
+  "model":"./models/gemma-4-12b-it-Q4_K_M.gguf",
+  "system_fingerprint":"b11960-8642541b2",
+  "object":"chat.completion",
+  "usage":{
+    "completion_tokens":1111,
+    "prompt_tokens":31,
+    "total_tokens":1142,
+    "prompt_tokens_details":{
+      "cached_tokens":0
+    }
+  },
+  "id":"chatcmpl-UMWq41rPbY17qawNpi7xiRbSfjWrY32K",
+  "timings":{
+    "cache_n":0,
+    "prompt_n":31,
+    "prompt_ms":513.149,
+    "prompt_per_token_ms":16.553193548387096,
+    "prompt_per_second":60.41130353951776,
+    "predicted_n":1111,
+    "predicted_ms":72631.803,
+    "predicted_per_token_ms":65.43405675675676,
+    "predicted_per_second":15.282561552272082
+  }
+}
