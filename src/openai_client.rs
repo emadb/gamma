@@ -1,5 +1,8 @@
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::message::Message;
 
 pub struct OpenaiClient {
     http_client: Client,
@@ -15,19 +18,11 @@ impl OpenaiClient {
         }
     }
 
-    pub async fn send(&self, prompt: String) -> anyhow::Result<ChatResponse> {
+    pub async fn send(&self, messages: &[Message]) -> anyhow::Result<Message> {
 
         let body = ChatRequest{
             model: String::from("gemma4"),
-            messages: vec![
-                Message{
-                    role: String::from("system"),
-                    content: String::from("You are an expert javascript coder."),
-                },
-                Message{
-                role: String::from("user"),
-                    content: prompt
-                }],
+            messages: messages,
             stream: false,
         };
 
@@ -38,24 +33,16 @@ impl OpenaiClient {
             .await?;
 
         let ress: OpenAiResponse = response.json::<OpenAiResponse>().await?;
-        let chat_response = ChatResponse{
-            role: ress.choices[0].message.role.clone(),
-            content: ress.choices[0].message.content.clone(),
-        };
+        let chat_response = Message::Assistant { content: ress.choices[0].message.content.clone() };
         Ok(chat_response)
     }
 }
 
-pub struct ChatResponse {
-    pub role: String,
-    pub content: String
-}
-
 // REQUEST
 #[derive(Debug, Serialize)]
-struct ChatRequest {
+struct ChatRequest<'a> {
     model: String,
-    messages: Vec<Message>,
+    messages: &'a [Message],
     stream: bool,
 }
 
@@ -78,14 +65,15 @@ struct OpenAiResponse {
 struct Choice {
     index: u32,
     finish_reason: Option<String>,
-    message: Message,
+    message: OpenAiMessage,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-struct Message {
+struct OpenAiMessage {
     role: String,
     content: String,
 }
+
 
 #[derive(Debug, Deserialize)]
 struct Usage {
