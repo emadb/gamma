@@ -1,8 +1,9 @@
-use crate::{context::Context, message::Message, openai_client::OpenaiClient};
+use crate::{agent::Agent, context::Context, message::Message, openai_client::OpenaiClient};
 
 mod openai_client;
 mod context;
 mod message;
+mod agent;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -10,8 +11,7 @@ async fn main() -> anyhow::Result<()> {
 
     println!("Hi, I'm gamma");
 
-    let mut context = Context::new(system_prompt);
-    let client = OpenaiClient::new("http://localhost:8080/v1/");
+    let mut agent = Agent::new(system_prompt, "http://localhost:8080/v1/");
 
     loop {
         let mut rl = rustyline::DefaultEditor::new()?;
@@ -21,8 +21,7 @@ async fn main() -> anyhow::Result<()> {
             Ok(line) => match line.as_str() {
                 "/quit" => std::process::exit(0),
                 line => {
-                    context.push_user(line);
-                    let response: Message = client.send(context.messages()).await?;
+                    let response: Message = agent.chat(line).await?;
                     println!("$ {}", response.content());
                 }
             },
