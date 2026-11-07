@@ -1,4 +1,4 @@
-use crate::openai_client::OpenaiClient;
+use crate::openai_client::{ChatResponse, OpenaiClient};
 
 mod openai_client;
 
@@ -8,9 +8,9 @@ async fn main() -> anyhow::Result<()> {
 
     println!("I'm gamma");
 
-    let client = OpenaiClient{};
-    let response = client.send(prompt).await?;
-    println!("> {}", response);
+    let client = OpenaiClient::new("http://localhost:8080/v1/");
+    let response: ChatResponse = client.send(prompt).await?;
+    println!("> {}", response.content);
 
     Ok(())
 }
