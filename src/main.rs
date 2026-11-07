@@ -1,9 +1,10 @@
-use crate::{agent::Agent, context::Context, message::Message, openai_client::OpenaiClient};
+use crate::{agent::Agent, message::Message, tools::{ls::Ls, registry::{ToolRegistry, ToolSpec}}};
 
 mod openai_client;
 mod context;
 mod message;
 mod agent;
+mod tools;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -11,7 +12,11 @@ async fn main() -> anyhow::Result<()> {
 
     println!("Hi, I'm gamma");
 
-    let mut agent = Agent::new(system_prompt, "http://localhost:8080/v1/");
+
+    let mut tools = ToolRegistry::new();
+    tools.register(Box::new(Ls::new(std::env::current_dir()?)));
+    let mut agent = Agent::new("http://localhost:8080/v1/", system_prompt, tools);
+
 
     loop {
         let mut rl = rustyline::DefaultEditor::new()?;

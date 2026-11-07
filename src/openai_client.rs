@@ -1,7 +1,7 @@
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
-use crate::message::Message;
+use crate::{message::Message, tools::registry::ToolSpec};
 
 pub struct OpenaiClient {
     http_client: Client,
@@ -17,12 +17,13 @@ impl OpenaiClient {
         }
     }
 
-    pub async fn send(&self, messages: &[Message]) -> anyhow::Result<Message> {
+    pub async fn send(&self, messages: &[Message], tools: Vec<ToolSpec>) -> anyhow::Result<Message> {
 
         let body = ChatRequest{
             model: String::from("gemma4"),
             messages: messages,
             stream: false,
+            tools: tools_json(&tools),
         };
 
         let response = self.http_client
@@ -37,12 +38,36 @@ impl OpenaiClient {
     }
 }
 
+// #[derive(Serialize)]
+// #[serde(tag = "type", content = "function", rename_all = "lowercase")]
+// pub enum ToolS<'a> {
+//     Function(&'a ToolSpec),
+// }
+
+fn tools_json(specs: &[ToolSpec]) -> serde_json::Value {
+    let jtool: Vec<_> = specs
+        .iter()
+        .map(|t| {
+            serde_json::json!({
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.parameters,
+                }
+            })
+        })
+        .collect();
+    serde_json::json!(jtool)
+}
+
 // REQUEST
 #[derive(Debug, Serialize)]
 struct ChatRequest<'a> {
     model: String,
     messages: &'a [Message],
     stream: bool,
+    tools: serde_json::Value,
 }
 
 
