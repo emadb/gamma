@@ -15,7 +15,7 @@ impl Context {
         &self.history
     }
 
-    pub fn push_user(&mut self, prompt: String  ) {
-        self.history.push(Message::User { content: prompt});
+    pub fn push_user(&mut self, prompt: &str  ) {
+        self.history.push(Message::User { content: prompt.to_string()});
     }
 }

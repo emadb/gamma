@@ -7,16 +7,31 @@ mod message;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let system_prompt = "You are an expert javascript developer";
-    let prompt = String::from("What is the hello word program of javascript?");
 
-    println!("I'm gamma");
+    println!("Hi, I'm gamma");
 
     let mut context = Context::new(system_prompt);
-    context.push_user(prompt);
-
     let client = OpenaiClient::new("http://localhost:8080/v1/");
-    let response: Message = client.send(context.messages()).await?;
-    println!("> {}", response.content());
+
+    loop {
+        let mut rl = rustyline::DefaultEditor::new()?;
+        let readline = rl.readline("> ");
+        println!("");
+        match readline {
+            Ok(line) => match line.as_str() {
+                "/quit" => std::process::exit(0),
+                line => {
+                    context.push_user(line);
+                    let response: Message = client.send(context.messages()).await?;
+                    println!("$ {}", response.content());
+                }
+            },
+            _ => {
+                println!("Bye");
+                break;
+            }
+        }
+    }
 
     Ok(())
 }
