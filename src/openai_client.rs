@@ -1,7 +1,8 @@
+use anyhow::Context;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
-use crate::{message::Message, tools::registry::ToolSpec};
+use crate::{message::{Message, ToolCall}, tools::registry::ToolSpec};
 
 pub struct OpenaiClient {
     http_client: Client,
@@ -33,16 +34,22 @@ impl OpenaiClient {
             .await?;
 
         let ress: OpenAiResponse = response.json::<OpenAiResponse>().await?;
-        let chat_response = Message::Assistant { content: ress.choices[0].message.content.clone() };
+
+        let message = ress
+            .choices
+            .into_iter()
+            .next()
+            .context("risposta senza choices")?
+            .message;
+
+        let chat_response = Message::Assistant {
+            content: message.content.clone(),
+            tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
+        };
+
         Ok(chat_response)
     }
 }
-
-// #[derive(Serialize)]
-// #[serde(tag = "type", content = "function", rename_all = "lowercase")]
-// pub enum ToolS<'a> {
-//     Function(&'a ToolSpec),
-// }
 
 fn tools_json(specs: &[ToolSpec]) -> serde_json::Value {
     let jtool: Vec<_> = specs
@@ -73,7 +80,7 @@ struct ChatRequest<'a> {
 
 // RESPONSE
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct OpenAiResponse {
     id: String,
     object: String,
@@ -96,6 +103,10 @@ struct Choice {
 struct OpenAiMessage {
     role: String,
     content: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tool_calls: Vec<OpenaiToolCall>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_call_id: Option<String>,
 }
 
 
@@ -125,3 +136,27 @@ struct Timings {
     predicted_per_second: f64,
 }
 
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenaiToolCall {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub function: OpenaiFunctionCall,
+}
+
+impl From<OpenaiToolCall> for ToolCall {
+    fn from(tc: OpenaiToolCall) -> Self {
+        ToolCall {
+            id: tc.id,
+            name: tc.function.name,
+            arguments: tc.function.arguments,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenaiFunctionCall {
+    pub name: String,
+    pub arguments: String,
+}
