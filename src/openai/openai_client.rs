@@ -1,0 +1,90 @@
+use anyhow::Context;
+use reqwest::Client;
+
+use crate::{message::{Message, ToolCall}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::registry::ToolSpec};
+
+pub struct OpenaiClient {
+    http_client: Client,
+    base_url: String,
+}
+
+impl OpenaiClient {
+
+    pub fn new(base_url: &str) -> Self {
+        Self {
+            http_client:  reqwest::Client::new(),
+            base_url: base_url.to_string()
+        }
+    }
+
+    pub async fn send(&self, messages: &[Message], tools: Vec<ToolSpec>) -> anyhow::Result<Message> {
+
+        let body = ChatRequest{
+            model: String::from("gemma4"),
+            messages: messages.iter().map(to_openai).collect(),
+            stream: false,
+            tools: tools_json(&tools),
+        };
+
+        let response = self.http_client
+            .post(format!("{}chat/completions", self.base_url))
+            .json(&body)
+            .send()
+            .await?;
+
+        let ress: OpenAiResponse = response.json::<OpenAiResponse>().await?;
+
+        let message = ress
+            .choices
+            .into_iter()
+            .next()
+            .context("risposta senza choices")?
+            .message;
+
+        let chat_response = Message::Assistant {
+            content: message.content.clone(),
+            tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
+        };
+
+        Ok(chat_response)
+    }
+}
+
+fn tools_json(specs: &[ToolSpec]) -> serde_json::Value {
+    let jtool: Vec<_> = specs
+        .iter()
+        .map(|t| {
+            serde_json::json!({
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.parameters,
+                }
+            })
+        })
+        .collect();
+    serde_json::json!(jtool)
+}
+
+fn to_openai(m: &Message) -> OpenAiMessage {
+    let (role, tool_calls, tool_call_id) = match m {
+        Message::System { .. } => ("system", vec![], None),
+        Message::User { .. } => ("user", vec![], None),
+
+        Message::Assistant { tool_calls, .. } => (
+            "assistant",
+            tool_calls.iter().map(OpenaiToolCall::from).collect(),
+            None,
+        ),
+
+        Message::Tool { tool_call_id, .. } => ("tool", vec![], Some(tool_call_id.clone())),
+    };
+
+    OpenAiMessage {
+        role: role.to_string(),
+        content: m.content().to_string(),
+        tool_calls,
+        tool_call_id,
+    }
+}

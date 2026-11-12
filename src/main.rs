@@ -1,6 +1,6 @@
 use crate::{agent::Agent, message::Message, tools::{ls::Ls, registry::{ToolRegistry, ToolSpec}}};
 
-mod openai_client;
+mod openai;
 mod context;
 mod message;
 mod agent;

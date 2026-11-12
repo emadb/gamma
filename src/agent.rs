@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
-use crate::{context::Context, message::Message, openai_client::OpenaiClient, tools::{Tool, registry::ToolRegistry}};
+const MAX_ITERATIONS: u8 = 10;
+use crate::{context::Context, message::{Message, ToolCall}, openai::openai_client::OpenaiClient, tools::{ToolResult, registry::ToolRegistry}};
 
 pub struct Agent {
     context: Context,
@@ -11,7 +10,6 @@ pub struct Agent {
 impl Agent {
 
     pub fn new(base_url: &str, system_prompt: &str, tools: ToolRegistry) -> Self {
-        println!("BASE: {}", base_url);
         Self{
             context: Context::new(&system_prompt),
             client: OpenaiClient::new(&base_url),
@@ -19,9 +17,50 @@ impl Agent {
         }
     }
 
-
+    // TOOD: deve tornare message?
     pub async fn chat(&mut self, prompt: &str) -> anyhow::Result<Message> {
         self.context.push_user(prompt);
-        self.client.send(self.context.messages(), self.tools.specs()).await
+        for _ in 0..MAX_ITERATIONS {
+            let message = self.client.send(self.context.messages(), self.tools.specs()).await?;
+            self.context.push_assistant(message.clone());
+            let tools: Vec<crate::message::ToolCall> = match &message {
+                Message::Assistant { content: _, tool_calls } => { tool_calls.clone() },
+                _ => { vec![] },
+            };
+
+            if tools.is_empty() {
+                return Ok(message);
+            }
+
+            for t in tools {
+                let result = self.execute_tool(t).await;
+                self.context.push_tool(result);
+            }
+        }
+        anyhow::bail!("max iterations ({MAX_ITERATIONS}) reached")
     }
+
+    async fn execute_tool(&self, tool_call: ToolCall) -> ToolResult {
+
+        match self.tools.get(&tool_call.name) {
+            Some(tool) => match tool.execute(tool_call.arguments).await {
+                Ok(content) => ToolResult {
+                    id: tool_call.id,
+                    content,
+                    is_error: false,
+                },
+                Err(e) => ToolResult {
+                    id: tool_call.id,
+                    content: e.to_string(),
+                    is_error: true,
+                },
+            },
+            None => ToolResult {
+                id: String::from("unknown"),
+                content: format!("Unknown tool: {}", tool_call.name),
+                is_error: true,
+            },
+        }
+    }
+
 }
