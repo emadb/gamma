@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.104"
 async-trait = "0.1.92"
+console = "0.16.6"
 grep = "0.4.1"
 reqwest = { version = "0.13.5", features = ["json"] }
 rustyline = "19.0.0"

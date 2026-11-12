@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use crate::{
     context::Context,
     message::{Message, ToolCall},
@@ -53,16 +55,26 @@ impl Agent {
     }
 
     async fn execute_tool(&self, tool_call: ToolCall) -> ToolResult {
+
         match self.tools.get(&tool_call.name) {
-            Some(tool) => match tool.execute(tool_call.arguments).await {
-                Ok(content) => ToolResult {
-                    id: tool_call.id,
-                    content,
-                },
-                Err(e) => ToolResult {
-                    id: tool_call.id,
-                    content: e.to_string(),
-                },
+            Some(tool) => {
+                if self.ask_permission(tool_call.name) {
+                    match tool.execute(tool_call.arguments).await {
+                        Ok(content) => ToolResult {
+                            id: tool_call.id,
+                            content,
+                        },
+                        Err(e) => ToolResult {
+                            id: tool_call.id,
+                            content: e.to_string(),
+                        },
+                    }
+                } else {
+                    ToolResult {
+                        id: tool_call.id,
+                        content: String::from("User has blocked the execution"),
+                    }
+                }
             },
             None => ToolResult {
                 id: String::from("unknown"),
@@ -70,4 +82,19 @@ impl Agent {
             },
         }
     }
+
+    fn ask_permission(&self, tool_name: String) -> bool {
+        let term = console::Term::stdout();
+        print!("Proceed with the execution of {tool_name}? [y/N]");
+        let _ = std::io::stdout().flush();
+
+        match term.read_char() {
+            Ok(c) => {
+                let _ = term.write_line(&c.to_string());
+                c == 'y'
+            },
+            _ => false,
+        }
+    }
+
 }
