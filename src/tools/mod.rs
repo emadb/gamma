@@ -14,5 +14,4 @@ pub trait Tool: Send + Sync {
 pub struct ToolResult {
     pub id: String,
     pub content: String,
-    pub is_error: bool,
 }

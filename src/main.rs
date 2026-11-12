@@ -1,4 +1,4 @@
-use crate::{agent::Agent, message::Message, tools::{ls::Ls, registry::{ToolRegistry, ToolSpec}}};
+use crate::{agent::Agent, message::Message, tools::{ls::Ls, registry::{ToolRegistry}}};
 
 mod openai;
 mod context;
