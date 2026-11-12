@@ -25,7 +25,6 @@ impl From<&ToolCall> for OpenaiToolCall {
 
 impl From<OpenaiToolCall> for ToolCall {
     fn from(tc: OpenaiToolCall) -> Self {
-
         ToolCall {
             id: tc.id,
             name: tc.function.name,

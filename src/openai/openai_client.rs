@@ -1,7 +1,11 @@
 use anyhow::Context;
 use reqwest::Client;
 
-use crate::{message::{Message, ToolCall}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::registry::ToolSpec};
+use crate::{
+    message::{Message, ToolCall},
+    openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall},
+    tools::registry::ToolSpec,
+};
 
 pub struct OpenaiClient {
     http_client: Client,
@@ -9,24 +13,27 @@ pub struct OpenaiClient {
 }
 
 impl OpenaiClient {
-
     pub fn new(base_url: &str) -> Self {
         Self {
-            http_client:  reqwest::Client::new(),
-            base_url: base_url.to_string()
+            http_client: reqwest::Client::new(),
+            base_url: base_url.to_string(),
         }
     }
 
-    pub async fn send(&self, messages: &[Message], tools: Vec<ToolSpec>) -> anyhow::Result<Message> {
-
-        let body = ChatRequest{
+    pub async fn send(
+        &self,
+        messages: &[Message],
+        tools: Vec<ToolSpec>,
+    ) -> anyhow::Result<Message> {
+        let body = ChatRequest {
             model: String::from("gemma4"),
             messages: messages.iter().map(to_openai).collect(),
             stream: false,
             tools: tools_json(&tools),
         };
 
-        let response = self.http_client
+        let response = self
+            .http_client
             .post(format!("{}chat/completions", self.base_url))
             .json(&body)
             .send()

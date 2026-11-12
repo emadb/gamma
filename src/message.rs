@@ -3,9 +3,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(tag = "role", rename_all = "lowercase")]
 pub enum Message {
-    System{content: String},
-    User{content: String},
-    Assistant{
+    System {
+        content: String,
+    },
+    User {
+        content: String,
+    },
+    Assistant {
         content: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tool_calls: Vec<ToolCall>,
@@ -16,19 +20,24 @@ pub enum Message {
     },
 }
 
-
-impl Message{
+impl Message {
     pub fn content(&self) -> &str {
         match self {
             Message::System { content } => content,
             Message::User { content } => content,
-            Message::Assistant { content, tool_calls: _ } => content,
-            Message::Tool { content, tool_call_id: _ } => content,
+            Message::Assistant {
+                content,
+                tool_calls: _,
+            } => content,
+            Message::Tool {
+                content,
+                tool_call_id: _,
+            } => content,
         }
     }
 }
 
- #[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCall {
     pub id: String,
     pub name: String,

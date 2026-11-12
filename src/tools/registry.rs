@@ -9,7 +9,6 @@ pub struct ToolSpec {
     pub parameters: serde_json::Value,
 }
 
-
 pub struct ToolRegistry {
     tools: std::collections::HashMap<String, Box<dyn Tool>>,
 }

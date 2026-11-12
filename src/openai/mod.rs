@@ -2,10 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::openai::openai_tool::OpenaiToolCall;
 
-pub mod openai_tool;
 pub mod openai_client;
-
-
+pub mod openai_tool;
 
 // REQUEST
 #[derive(Debug, Serialize)]
@@ -15,7 +13,6 @@ struct ChatRequest {
     stream: bool,
     tools: serde_json::Value,
 }
-
 
 // RESPONSE
 
@@ -47,7 +44,6 @@ struct OpenAiMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     tool_call_id: Option<String>,
 }
-
 
 #[derive(Debug, Deserialize)]
 struct Usage {
