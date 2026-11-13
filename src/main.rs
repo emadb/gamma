@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Box::new(ShellCommand::new()));
     tools.register(Box::new(Edit::new()));
 
-    let mut agent = Agent::new("http://localhost:8080/v1/", system_prompt, tools, 32000);
+    let mut agent = Agent::new("http://localhost:8080/v1/", system_prompt, tools, 3200);
 
     loop {
         let mut rl = rustyline::DefaultEditor::new()?;
@@ -31,6 +31,7 @@ async fn main() -> anyhow::Result<()> {
         match readline {
             Ok(line) => match line.as_str() {
                 "/quit" => std::process::exit(0),
+                "/compact" => agent.compact().await?,
                 line => {
                     let response: Message = agent.chat(line).await?;
                     println!("$ {}", response.content());

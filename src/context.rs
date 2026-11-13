@@ -2,16 +2,19 @@ use crate::{message::Message, tools::ToolResult};
 
 pub struct Context {
     history: Vec<Message>,
+    system_prompt: String,
     token_count: u32,
     token_threshold: u32,
 }
 
 impl Context {
     pub fn new(system_prompt: &str, context_size: u32) -> Self {
+        let system_prompt = system_prompt.to_string();
         Context {
             history: vec![Message::System {
-                content: system_prompt.to_string(),
+                content: system_prompt.clone(),
             }],
+            system_prompt: system_prompt,
             token_count: 0,
             token_threshold: context_size / 100 * 80,
         }
@@ -19,6 +22,10 @@ impl Context {
 
     pub fn messages(&self) -> &[Message] {
         &self.history
+    }
+
+    pub fn push_system(&mut self) {
+        self.history.push(Message::System { content: self.system_prompt.clone() });
     }
 
     pub fn push_user(&mut self, prompt: &str) {
@@ -54,5 +61,13 @@ impl Context {
             }
         }
 
+    }
+
+    pub fn reset(&mut self, summary: &str) {
+        self.history.clear();
+        self.push_system();
+        self.push_user(summary);
+        let estimated = summary.len() as u32 / 4;
+        self.update_tokens(estimated);
     }
 }

@@ -8,6 +8,15 @@ use crate::{
 };
 
 const MAX_ITERATIONS: u8 = 10;
+const SUMMARY_PROMPT: &str = "\
+    Summarize the work done so far in this conversation, so that you can continue \
+    the work starting from this summary alone. Include:
+    - the goal requested by the user;
+    - the decisions made and the reasons behind them;
+    - the files read, created or modified, with their full paths;
+    - the current state: what works, what doesn't, any errors still open;
+    - the remaining steps.
+    Do not include file contents: you can read the files again if needed.";
 
 pub struct Agent {
     context: Context,
@@ -97,6 +106,12 @@ impl Agent {
             },
             _ => false,
         }
+    }
+
+    pub async fn compact(&mut self) -> anyhow::Result<()> {
+        let summary = self.chat(SUMMARY_PROMPT).await?;
+        self.context.reset(summary.content());
+        Ok(())
     }
 
 }
