@@ -16,9 +16,9 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(base_url: &str, system_prompt: &str, tools: ToolRegistry) -> Self {
+    pub fn new(base_url: &str, system_prompt: &str, tools: ToolRegistry, context_size: u32) -> Self {
         Self {
-            context: Context::new(&system_prompt),
+            context: Context::new(&system_prompt, context_size),
             client: OpenaiClient::new(&base_url),
             tools: tools,
         }
@@ -27,12 +27,13 @@ impl Agent {
     pub async fn chat(&mut self, prompt: &str) -> anyhow::Result<Message> {
         self.context.push_user(prompt);
         for _ in 0..MAX_ITERATIONS {
-            let message = self
+            let completion = self
                 .client
                 .send(self.context.messages(), self.tools.specs())
                 .await?;
-            self.context.push_assistant(message.clone());
-            let tools: Vec<crate::message::ToolCall> = match &message {
+            self.context.update_tokens(completion.usage.total_tokens);
+            self.context.push_assistant(completion.message.clone());
+            let tools: Vec<crate::message::ToolCall> = match &completion.message {
                 Message::Assistant {
                     content: _,
                     tool_calls,
@@ -43,7 +44,8 @@ impl Agent {
             };
 
             if tools.is_empty() {
-                return Ok(message);
+                self.context.compact_if_needed();
+                return Ok(completion.message);
             }
 
             for t in tools {

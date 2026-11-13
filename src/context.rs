@@ -2,14 +2,18 @@ use crate::{message::Message, tools::ToolResult};
 
 pub struct Context {
     history: Vec<Message>,
+    token_count: u32,
+    token_threshold: u32,
 }
 
 impl Context {
-    pub fn new(system_prompt: &str) -> Self {
+    pub fn new(system_prompt: &str, context_size: u32) -> Self {
         Context {
             history: vec![Message::System {
                 content: system_prompt.to_string(),
             }],
+            token_count: 0,
+            token_threshold: context_size / 100 * 80,
         }
     }
 
@@ -32,5 +36,23 @@ impl Context {
             tool_call_id: tool_result.id,
             content: tool_result.content,
         });
+    }
+
+    pub fn update_tokens(&mut self, total_tokens: u32) {
+       self.token_count = total_tokens;
+    }
+
+    pub fn compact_if_needed(&mut self) {
+        if self.token_count <= self.token_threshold {
+            return;
+        }
+        let end = self.history.len().saturating_sub(10);
+
+        for msg in &mut self.history[..end] {
+            if let Message::Tool { content, .. } = msg {
+                *content = String::from("[output removed to free up context: call the tool again if needed]");
+            }
+        }
+
     }
 }

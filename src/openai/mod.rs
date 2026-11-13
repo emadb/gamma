@@ -24,7 +24,7 @@ struct OpenAiResponse {
     model: String,
     system_fingerprint: Option<String>,
     choices: Vec<Choice>,
-    // usage: Usage,
+    usage: Usage,
     // timings: Option<Timings>,
 }
 

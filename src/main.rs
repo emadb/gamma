@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Box::new(ShellCommand::new()));
     tools.register(Box::new(Edit::new()));
 
-    let mut agent = Agent::new("http://localhost:8080/v1/", system_prompt, tools);
+    let mut agent = Agent::new("http://localhost:8080/v1/", system_prompt, tools, 32000);
 
     loop {
         let mut rl = rustyline::DefaultEditor::new()?;

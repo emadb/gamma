@@ -1,5 +1,16 @@
 use serde::{Deserialize, Serialize};
 
+pub struct Completion {
+    pub message: Message,
+    pub usage: Usage,
+}
+
+pub struct Usage {
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub total_tokens: u32,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(tag = "role", rename_all = "lowercase")]
 pub enum Message {

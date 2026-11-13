@@ -2,9 +2,7 @@ use anyhow::Context;
 use reqwest::Client;
 
 use crate::{
-    message::{Message, ToolCall},
-    openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall},
-    tools::registry::ToolSpec,
+    message::{Completion, Message, ToolCall, Usage}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::registry::ToolSpec,
 };
 
 pub struct OpenaiClient {
@@ -24,7 +22,7 @@ impl OpenaiClient {
         &self,
         messages: &[Message],
         tools: Vec<ToolSpec>,
-    ) -> anyhow::Result<Message> {
+    ) -> anyhow::Result<Completion> {
         let body = ChatRequest {
             model: String::from("gemma4"),
             messages: messages.iter().map(to_openai).collect(),
@@ -53,7 +51,16 @@ impl OpenaiClient {
             tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
         };
 
-        Ok(chat_response)
+        let completion = Completion{
+            message: chat_response,
+            usage: Usage{
+                prompt_tokens: ress.usage.prompt_tokens,
+                completion_tokens: ress.usage.completion_tokens,
+                total_tokens: ress.usage.total_tokens,
+            }
+        };
+
+        Ok(completion)
     }
 }
 
