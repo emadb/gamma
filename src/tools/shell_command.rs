@@ -20,6 +20,12 @@ impl ShellCommand {
     }
 }
 
+impl Default for ShellCommand {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait]
 impl Tool for ShellCommand {
     fn name(&self) -> &str {

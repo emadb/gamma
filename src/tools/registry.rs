@@ -39,3 +39,9 @@ impl ToolRegistry {
         self.tools.get(name).map(|b| b.as_ref())
     }
 }
+
+impl Default for ToolRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}

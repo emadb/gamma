@@ -46,8 +46,8 @@ impl Tool for ReadFile {
         }
 
         let content: std::io::Result<String> = fs::read_to_string(&file_name);
-        if content.is_err() {
-            anyhow::bail!(format!("Error while reading file {}: {}", file_name.display(), content.unwrap_err()));
+        if let Err(err) = content {
+            anyhow::bail!(format!("Error while reading file {}: {}", file_name.display(), err));
         }
 
         let lines = content.unwrap();

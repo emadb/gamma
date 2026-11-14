@@ -1,12 +1,22 @@
 use async_trait::async_trait;
 
-pub mod ls;
-pub mod read_file;
-pub mod registry;
-pub mod write_file;
-pub mod grep;
-pub mod shell_command;
-pub mod edit_file;
+mod registry;
+
+mod ls;
+mod read_file;
+mod write_file;
+mod grep;
+mod shell_command;
+mod edit_file;
+
+pub use registry::ToolRegistry;
+pub use registry::ToolSpec;
+pub use ls::Ls;
+pub use read_file::ReadFile;
+pub use write_file::WriteFile;
+pub use grep::Grep;
+pub use shell_command::ShellCommand;
+pub use edit_file::Edit;
 
 #[async_trait]
 pub trait Tool: Send + Sync {

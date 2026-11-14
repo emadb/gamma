@@ -1,4 +1,3 @@
-use std::default;
 
 use crate::tools::{Tool};
 use anyhow::Context;
@@ -25,6 +24,12 @@ pub struct Grep {}
 impl Grep {
     pub fn new() -> Self {
         Self {}
+    }
+}
+
+impl Default for Grep {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

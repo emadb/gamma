@@ -20,6 +20,12 @@ impl Edit {
     }
 }
 
+impl Default for Edit {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait]
 impl Tool for Edit {
     fn name(&self) -> &str {
@@ -38,8 +44,8 @@ impl Tool for Edit {
         let args: EditArgs =serde_json::from_str(args.as_str())?;
 
         let content: std::io::Result<String> = fs::read_to_string(&args.file);
-        if content.is_err() {
-            anyhow::bail!(format!("Error while reading file {}: {}", args.file, content.unwrap_err()));
+        if let Err(err) = content {
+            anyhow::bail!(format!("Error while reading file {}: {}", args.file, err));
         }
 
         let content = content.unwrap();

@@ -1,16 +1,15 @@
 use anyhow::{Context, bail};
-use reqwest::Client;
 
 use crate::{
-    message::{Completion, Message, ToolCall, Usage}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::registry::ToolSpec,
+    message::{Completion, Message, ToolCall, Usage}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::ToolSpec,
 };
 
-pub struct OpenaiClient {
-    http_client: Client,
+pub struct Client {
+    http_client: reqwest::Client,
     base_url: String,
 }
 
-impl OpenaiClient {
+impl Client {
     pub fn new(base_url: &str) -> Self {
         Self {
             http_client: reqwest::Client::new(),

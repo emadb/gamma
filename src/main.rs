@@ -1,4 +1,4 @@
-use gamma::{agent::Agent, message::Message, tools::{edit_file::Edit, grep::Grep, ls::Ls, read_file::ReadFile, registry::ToolRegistry, shell_command::ShellCommand, write_file::WriteFile}};
+use gamma::{Agent, Message, tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile}};
 use rustyline::error::ReadlineError;
 
 
@@ -26,7 +26,7 @@ async fn main() -> anyhow::Result<()> {
 
     loop {
         let readline = rl.readline("> ");
-        println!("");
+        println!();
         match readline {
             Ok(line) if line.trim().is_empty() => continue,
             // TODO Sposta in una funzione il match

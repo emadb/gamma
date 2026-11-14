@@ -1,5 +1,8 @@
-pub mod agent;
-pub mod context;
-pub mod message;
-pub mod openai;
+mod agent;
+mod context;
+mod message;
+mod openai;
 pub mod tools;
+
+pub use agent::Agent;
+pub use message::Message;

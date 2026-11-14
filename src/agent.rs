@@ -1,10 +1,7 @@
 use std::io::Write;
 
 use crate::{
-    context::Context,
-    message::{Message, ToolCall},
-    openai::openai_client::OpenaiClient,
-    tools::{ToolResult, registry::ToolRegistry},
+    context::Context, message::{Message, ToolCall}, openai::client::Client, tools::{ToolRegistry, ToolResult},
 };
 
 const MAX_ITERATIONS: u8 = 10;
@@ -20,16 +17,16 @@ const SUMMARY_PROMPT: &str = "\
 
 pub struct Agent {
     context: Context,
-    client: OpenaiClient,
+    client: Client,
     tools: ToolRegistry,
 }
 
 impl Agent {
     pub fn new(base_url: &str, system_prompt: &str, tools: ToolRegistry, context_size: u32) -> Self {
         Self {
-            context: Context::new(&system_prompt, context_size),
-            client: OpenaiClient::new(&base_url),
-            tools: tools,
+            context: Context::new(system_prompt, context_size),
+            client: Client::new(base_url),
+            tools,
         }
     }
 
@@ -89,7 +86,7 @@ impl Agent {
                 }
             },
             None => ToolResult {
-                id: String::from(tool_call.id),
+                id: tool_call.id,
                 content: format!("Unknown tool: {}", tool_call.name),
             },
         }

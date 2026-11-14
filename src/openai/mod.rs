@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-use crate::openai::openai_tool::OpenaiToolCall;
+mod openai_tool;
+pub mod client;
 
-pub mod openai_client;
-pub mod openai_tool;
+pub use openai_tool::OpenaiToolCall;
+
 
 // REQUEST
 #[derive(Debug, Serialize)]
@@ -18,11 +19,11 @@ struct ChatRequest {
 
 #[derive(Debug, Deserialize)]
 struct OpenAiResponse {
-    id: String,
-    object: String,
-    created: u64,
-    model: String,
-    system_fingerprint: Option<String>,
+    // id: String,
+    // object: String,
+    // created: u64,
+    // model: String,
+    // system_fingerprint: Option<String>,
     choices: Vec<Choice>,
     usage: Usage,
     // timings: Option<Timings>,
@@ -30,8 +31,8 @@ struct OpenAiResponse {
 
 #[derive(Debug, Deserialize)]
 struct Choice {
-    index: u32,
-    finish_reason: Option<String>,
+    // index: u32,
+    // finish_reason: Option<String>,
     message: OpenAiMessage,
 }
 
@@ -51,23 +52,23 @@ struct Usage {
     completion_tokens: u32,
     prompt_tokens: u32,
     total_tokens: u32,
-    prompt_tokens_details: Option<PromptTokensDetails>,
+    // prompt_tokens_details: Option<PromptTokensDetails>,
 }
 
-#[derive(Debug, Deserialize)]
-struct PromptTokensDetails {
-    cached_tokens: u32,
-}
+// #[derive(Debug, Deserialize)]
+// struct PromptTokensDetails {
+//     cached_tokens: u32,
+// }
 
-#[derive(Debug, Deserialize)]
-struct Timings {
-    cache_n: u32,
-    prompt_n: u32,
-    prompt_ms: f64,
-    prompt_per_token_ms: f64,
-    prompt_per_second: f64,
-    predicted_n: u32,
-    predicted_ms: f64,
-    predicted_per_token_ms: f64,
-    predicted_per_second: f64,
-}
+// #[derive(Debug, Deserialize)]
+// struct Timings {
+//     cache_n: u32,
+//     prompt_n: u32,
+//     prompt_ms: f64,
+//     prompt_per_token_ms: f64,
+//     prompt_per_second: f64,
+//     predicted_n: u32,
+//     predicted_ms: f64,
+//     predicted_per_token_ms: f64,
+//     predicted_per_second: f64,
+// }
