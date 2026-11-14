@@ -1,4 +1,5 @@
 use anyhow::{Context, bail};
+use async_trait::async_trait;
 
 use crate::{
     message::{Completion, Message, ToolCall, Usage}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::ToolSpec,
@@ -17,16 +18,20 @@ impl Client {
         }
     }
 
-    pub async fn send(
+}
+
+#[async_trait]
+impl crate::Llm for Client {
+    async fn send(
         &self,
         messages: &[Message],
-        tools: Vec<ToolSpec>,
+        tools: &[ToolSpec],
     ) -> anyhow::Result<Completion> {
         let body = ChatRequest {
             model: String::from("gemma4"),
             messages: messages.iter().map(to_openai).collect(),
             stream: false,
-            tools: tools_json(&tools),
+            tools: tools_json(tools),
         };
 
         let response = self
@@ -57,8 +62,8 @@ impl Client {
         let completion = Completion{
             message: chat_response,
             usage: Usage{
-                prompt_tokens: response.usage.prompt_tokens,
-                completion_tokens: response.usage.completion_tokens,
+                // prompt_tokens: response.usage.prompt_tokens,
+                // completion_tokens: response.usage.completion_tokens,
                 total_tokens: response.usage.total_tokens,
             }
         };
@@ -66,6 +71,7 @@ impl Client {
         Ok(completion)
     }
 }
+
 
 fn tools_json(specs: &[ToolSpec]) -> serde_json::Value {
     let jtool: Vec<_> = specs

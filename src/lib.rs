@@ -3,6 +3,9 @@ mod context;
 mod message;
 mod openai;
 pub mod tools;
+mod llm;
 
-pub use agent::Agent;
-pub use message::Message;
+pub use agent::{Agent, Approve};
+pub use llm::Llm;
+pub use message::{Completion, Message, ToolCall, Usage};
+pub use openai::client::Client;

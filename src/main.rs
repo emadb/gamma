@@ -1,4 +1,6 @@
-use gamma::{Agent, Message, tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile}};
+use std::io::Write;
+
+use gamma::{Agent, Client, ToolCall, tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile}};
 use rustyline::error::ReadlineError;
 
 
@@ -20,7 +22,8 @@ async fn main() -> anyhow::Result<()> {
     tools.register(ShellCommand::new());
     tools.register(Edit::new());
 
-    let mut agent = Agent::new(LLM_URL, system_prompt, tools, CONTEXT_SIZE);
+    let llm = Box::new(Client::new(LLM_URL));
+    let mut agent = Agent::new(llm, Box::new(ask_permission), system_prompt, tools, CONTEXT_SIZE);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -30,20 +33,36 @@ async fn main() -> anyhow::Result<()> {
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
             Err(e) => {println!("Error: {e}"); break;},
         };
-
+        let _ = rl.add_history_entry(line.as_str());
         println!();
 
         match line.trim() {
             "/quit" => break,
+            "" => break,
             "/compact" => agent.compact().await?,
             line => {
-                report(agent.chat(line).await.map(|msg| println!("$ {}", msg.content())));
+                report(agent.chat(line).await.map(|msg| println!("$ {}", msg)));
             }
         }
     }
 
     Ok(())
 }
+
+fn ask_permission(call: &ToolCall) -> bool {
+    let term = console::Term::stdout();
+    print!("Proceed with the execution of {} with these arguments: {}? [y/N]", call.name, call.arguments);
+    let _ = std::io::stdout().flush();
+
+    match term.read_char() {
+        Ok(c) => {
+            let _ = term.write_line(&c.to_string());
+            c == 'y'
+        },
+        _ => false,
+    }
+}
+
 fn report(result: anyhow::Result<()>) {
     if let Err(e) = result {
         eprintln!("error: {e:#}");
