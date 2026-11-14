@@ -40,7 +40,7 @@ impl Tool for ShellCommand {
         serde_json::to_value(schemars::schema_for!(ShellCommandArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: ShellCommandArgs = serde_json::from_str(args.as_str())?;
 
         let child = tokio::process::Command::new("sh")

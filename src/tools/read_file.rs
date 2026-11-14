@@ -37,7 +37,7 @@ impl Tool for ReadFile {
         serde_json::to_value(schemars::schema_for!(ReadFileArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: ReadFileArgs = serde_json::from_str(args.as_str())?;
 
         let file_name = self.dir.join(&args.file_name);

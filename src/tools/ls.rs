@@ -37,7 +37,7 @@ impl Tool for Ls {
         serde_json::to_value(schemars::schema_for!(LsArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: LsArgs = serde_json::from_str(args.as_str())?;
         let target = self.root.join(&args.path);
         let entries: Vec<PathBuf> = fs::read_dir(&target)?

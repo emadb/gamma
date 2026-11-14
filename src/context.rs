@@ -1,5 +1,6 @@
 use crate::{message::Message, tools::ToolResult};
 
+const RECENTS_TO_KEEP: usize = 10;
 pub struct Context {
     history: Vec<Message>,
     system_prompt: String,
@@ -49,11 +50,11 @@ impl Context {
        self.token_count = total_tokens;
     }
 
-    pub fn compact_if_needed(&mut self) {
+    pub fn prune_tool_outputs(&mut self) {
         if self.token_count <= self.token_threshold {
             return;
         }
-        let end = self.history.len().saturating_sub(10);
+        let end = self.history.len().saturating_sub(RECENTS_TO_KEEP);
 
         for msg in &mut self.history[..end] {
             if let Message::Tool { content, .. } = msg {

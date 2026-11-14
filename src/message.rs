@@ -1,5 +1,3 @@
-use serde::{Deserialize, Serialize};
-
 pub struct Completion {
     pub message: Message,
     pub usage: Usage,
@@ -11,8 +9,7 @@ pub struct Usage {
     pub total_tokens: u32,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-#[serde(tag = "role", rename_all = "lowercase")]
+#[derive(Debug, Clone)]
 pub enum Message {
     System {
         content: String,
@@ -22,7 +19,6 @@ pub enum Message {
     },
     Assistant {
         content: String,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tool_calls: Vec<ToolCall>,
     },
     Tool {
@@ -34,21 +30,23 @@ pub enum Message {
 impl Message {
     pub fn content(&self) -> &str {
         match self {
-            Message::System { content } => content,
-            Message::User { content } => content,
-            Message::Assistant {
-                content,
-                tool_calls: _,
-            } => content,
-            Message::Tool {
-                content,
-                tool_call_id: _,
-            } => content,
+            Self::System { content }
+            | Self::User { content }
+            | Self::Assistant { content, .. }
+            | Self::Tool { content, .. } => content,
+        }
+    }
+    pub fn tool_calls(&self) -> &[ToolCall] {
+        match self {
+            Self::System { .. }
+            | Self::User { .. }
+            | Self::Tool { .. } => &[],
+            Self::Assistant { tool_calls, .. } => tool_calls
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ToolCall {
     pub id: String,
     pub name: String,

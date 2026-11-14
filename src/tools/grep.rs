@@ -47,7 +47,7 @@ impl Tool for Grep {
         serde_json::to_value(schemars::schema_for!(GrepArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: GrepArgs = serde_json::from_str(args.as_str())?;
         let path = args.path.as_deref().unwrap_or(".");
         let matches = search(&args.pattern, path)?;

@@ -37,7 +37,7 @@ impl Tool for WriteFile {
         serde_json::to_value(schemars::schema_for!(WriteFileArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: WriteFileArgs = serde_json::from_str(args.as_str())?;
 
         let target = self.root.join(&args.file);

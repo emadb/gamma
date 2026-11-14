@@ -40,7 +40,7 @@ impl Tool for Edit {
         serde_json::to_value(schemars::schema_for!(EditArgs)).unwrap()
     }
 
-    async fn execute(&self, args: String) -> anyhow::Result<String> {
+    async fn execute(&self, args: &String) -> anyhow::Result<String> {
         let args: EditArgs =serde_json::from_str(args.as_str())?;
 
         let content: std::io::Result<String> = fs::read_to_string(&args.file);

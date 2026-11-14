@@ -33,7 +33,7 @@ impl Agent {
     pub async fn chat(&mut self, prompt: &str) -> anyhow::Result<Message> {
         self.context.push_user(prompt);
         for _ in 0..MAX_ITERATIONS {
-            self.context.compact_if_needed();
+            self.context.prune_tool_outputs();
 
             let completion = self
                 .client
@@ -41,15 +41,7 @@ impl Agent {
                 .await?;
             self.context.update_tokens(completion.usage.total_tokens);
             self.context.push_assistant(completion.message.clone());
-            let tools: Vec<crate::message::ToolCall> = match &completion.message {
-                Message::Assistant {
-                    content: _,
-                    tool_calls,
-                } => tool_calls.clone(),
-                _ => {
-                    vec![]
-                }
-            };
+            let tools = completion.message.tool_calls();
 
             if tools.is_empty() {
                 return Ok(completion.message);
@@ -63,36 +55,35 @@ impl Agent {
         anyhow::bail!("max iterations ({MAX_ITERATIONS}) reached")
     }
 
-    async fn execute_tool(&self, tool_call: ToolCall) -> ToolResult {
+    async fn execute_tool(&self, tool_call: &ToolCall) -> ToolResult {
 
-        match self.tools.get(&tool_call.name) {
-            Some(tool) => {
-                if self.ask_permission(tool_call.name, &tool_call.arguments) {
-                    match tool.execute(tool_call.arguments).await {
-                        Ok(content) => ToolResult {
-                            id: tool_call.id,
-                            content,
-                        },
-                        Err(e) => ToolResult {
-                            id: tool_call.id,
-                            content: e.to_string(),
-                        },
-                    }
-                } else {
-                    ToolResult {
-                        id: tool_call.id,
-                        content: String::from("User has blocked the execution"),
-                    }
-                }
-            },
-            None => ToolResult {
-                id: tool_call.id,
+        let Some(tool) = self.tools.get(&tool_call.name) else {
+            return ToolResult {
+                id: tool_call.id.clone(),
                 content: format!("Unknown tool: {}", tool_call.name),
+            }
+        };
+
+        if !self.ask_permission(&tool_call.name, &tool_call.arguments) {
+            return ToolResult {
+                id: tool_call.id.clone(),
+                content: String::from("User has blocked the execution"),
+            };
+        }
+
+        match tool.execute(&tool_call.arguments).await {
+            Ok(content) => ToolResult {
+                id: tool_call.id.clone(),
+                content,
+            },
+            Err(e) => ToolResult {
+                id: tool_call.id.clone(),
+                content: e.to_string(),
             },
         }
     }
 
-    fn ask_permission(&self, tool_name: String, args: &String) -> bool {
+    fn ask_permission(&self, tool_name: &String, args: &String) -> bool {
         let term = console::Term::stdout();
         print!("Proceed with the execution of {tool_name} with these arguments: {args}? [y/N]");
         let _ = std::io::stdout().flush();
