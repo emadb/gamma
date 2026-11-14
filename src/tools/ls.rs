@@ -25,24 +25,24 @@ impl Ls {
 
 #[async_trait]
 impl Tool for Ls {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "list_files"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries."
     }
 
     fn schema(&self) -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(LsArgs)).unwrap()
+        schemars::schema_for!(LsArgs).to_value()
     }
 
-    async fn execute(&self, args: &String) -> anyhow::Result<String> {
-        let args: LsArgs = serde_json::from_str(args.as_str())?;
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        let args: LsArgs = serde_json::from_str(args)?;
         let target = self.root.join(&args.path);
         let entries: Vec<PathBuf> = fs::read_dir(&target)?
             .filter_map(Result::ok)
-            .map(|e| e.path().to_path_buf())
+            .map(|e| e.path())
             .collect();
 
         let cap = entries.len();

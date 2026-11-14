@@ -25,24 +25,24 @@ impl WriteFile {
 
 #[async_trait]
 impl Tool for WriteFile {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "write_file"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Write content to a new file or an existing file. The content will be completely write inside the file. Any existing content will be overwritten."
     }
 
     fn schema(&self) -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(WriteFileArgs)).unwrap()
+        schemars::schema_for!(WriteFileArgs).to_value()
     }
 
-    async fn execute(&self, args: &String) -> anyhow::Result<String> {
-        let args: WriteFileArgs = serde_json::from_str(args.as_str())?;
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        let args: WriteFileArgs = serde_json::from_str(args)?;
 
         let target = self.root.join(&args.file);
         if target.is_dir() {
-            anyhow::bail!(format!("'{}' is a directory", args.file));
+            anyhow::bail!("'{}' is a directory", args.file);
         }
 
         fs::write(&target, &args.content)

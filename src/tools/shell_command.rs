@@ -28,20 +28,20 @@ impl Default for ShellCommand {
 
 #[async_trait]
 impl Tool for ShellCommand {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "shell_command"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Execute a shell command with specified arguments"
     }
 
     fn schema(&self) -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(ShellCommandArgs)).unwrap()
+        schemars::schema_for!(ShellCommandArgs).to_value()
     }
 
-    async fn execute(&self, args: &String) -> anyhow::Result<String> {
-        let args: ShellCommandArgs = serde_json::from_str(args.as_str())?;
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        let args: ShellCommandArgs = serde_json::from_str(args)?;
 
         let child = tokio::process::Command::new("sh")
             .arg("-c")

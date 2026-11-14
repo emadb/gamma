@@ -13,35 +13,32 @@ async fn main() -> anyhow::Result<()> {
     println!("Hello, I'm Gamma, how can I help you today?");
 
     let mut tools = ToolRegistry::new();
-    tools.register(Box::new(Ls::new(std::env::current_dir()?)));
-    tools.register(Box::new(ReadFile::new(std::env::current_dir()?)));
-    tools.register(Box::new(WriteFile::new(std::env::current_dir()?)));
-    tools.register(Box::new(Grep::new()));
-    tools.register(Box::new(ShellCommand::new()));
-    tools.register(Box::new(Edit::new()));
+    tools.register(Ls::new(std::env::current_dir()?));
+    tools.register(ReadFile::new(std::env::current_dir()?));
+    tools.register(WriteFile::new(std::env::current_dir()?));
+    tools.register(Grep::new());
+    tools.register(ShellCommand::new());
+    tools.register(Edit::new());
 
     let mut agent = Agent::new(LLM_URL, system_prompt, tools, CONTEXT_SIZE);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
     loop {
-        let readline = rl.readline("> ");
-        println!();
-        match readline {
-            Ok(line) if line.trim().is_empty() => continue,
-            // TODO Sposta in una funzione il match
-            Ok(line) => match line.as_str() {
-                "/quit" => std::process::exit(0),
-                "/compact" => agent.compact().await?,
-                line => {
-                    let response: Message = agent.chat(line).await?;
-                    println!("$ {}", response.content());
-                }
-            },
+        let line = match rl.readline("> ") {
+            Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
-            _ => {
-                println!("Bye");
-                break;
+            Err(e) => e.to_string(),
+        };
+
+        println!();
+
+        match line.trim() {
+            "/quit" => break,
+            "/compact" => agent.compact().await?,
+            line => {
+                let response: Message = agent.chat(line).await?;
+                println!("$ {}", response.content());
             }
         }
     }

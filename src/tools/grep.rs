@@ -35,24 +35,22 @@ impl Default for Grep {
 
 #[async_trait]
 impl Tool for Grep {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "grep"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Search for a specific string or regular expression within files. Use this tool to find where a variable, function, or class is defined or used across the codebase. You can provide a directory path to narrow down the search. If no path is provided, it searches the entire project."
     }
 
     fn schema(&self) -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(GrepArgs)).unwrap()
+        schemars::schema_for!(GrepArgs).to_value()
     }
 
-    async fn execute(&self, args: &String) -> anyhow::Result<String> {
-        let args: GrepArgs = serde_json::from_str(args.as_str())?;
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        let args: GrepArgs = serde_json::from_str(args)?;
         let path = args.path.as_deref().unwrap_or(".");
-        let matches = search(&args.pattern, path)?;
-
-        Ok(matches)
+        search(&args.pattern, path)
     }
 }
 

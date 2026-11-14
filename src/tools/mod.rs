@@ -20,10 +20,10 @@ pub use edit_file::Edit;
 
 #[async_trait]
 pub trait Tool: Send + Sync {
-    fn name(&self) -> &str;
-    fn description(&self) -> &str;
+    fn name(&self) -> &'static str;
+    fn description(&self) -> &'static str;
     fn schema(&self) -> serde_json::Value;
-    async fn execute(&self, args: &String) -> anyhow::Result<String>;
+    async fn execute(&self, args: &str) -> anyhow::Result<String>;
 }
 
 pub struct ToolResult {

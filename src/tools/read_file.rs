@@ -25,20 +25,20 @@ impl ReadFile {
 
 #[async_trait]
 impl Tool for ReadFile {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "read_file"
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> &'static str {
         "Read the content of a file. Output is list of numbered lines capped to 2000."
     }
 
     fn schema(&self) -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(ReadFileArgs)).unwrap()
+        schemars::schema_for!(ReadFileArgs).to_value()
     }
 
-    async fn execute(&self, args: &String) -> anyhow::Result<String> {
-        let args: ReadFileArgs = serde_json::from_str(args.as_str())?;
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        let args: ReadFileArgs = serde_json::from_str(args)?;
 
         let file_name = self.dir.join(&args.file_name);
         if file_name.is_dir() {
@@ -47,7 +47,7 @@ impl Tool for ReadFile {
 
         let content: std::io::Result<String> = fs::read_to_string(&file_name);
         if let Err(err) = content {
-            anyhow::bail!(format!("Error while reading file {}: {}", file_name.display(), err));
+            anyhow::bail!("Error while reading file {}: {}", file_name.display(), err);
         }
 
         let lines = content.unwrap();
@@ -56,11 +56,12 @@ impl Tool for ReadFile {
             .lines()
             .enumerate()
             .take(MAX_LINES)
-            .map(|(n,l)| format!("{:>5}\t{}", n, l))
+            .map(|(n,l)| format!("{n:>5}\t{l}"))
             .collect();
 
-        if lines.lines().count() > MAX_LINES {
-            string_line.push(format!("[...more {} lines...]", lines.lines().count() - MAX_LINES));
+        let line_count = lines.lines().count();
+        if line_count > MAX_LINES {
+            string_line.push(format!("[...more {} lines...]", line_count - MAX_LINES));
         }
 
         Ok(string_line.join("\n"))
