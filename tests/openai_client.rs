@@ -18,14 +18,23 @@ async fn server_replying(response: ResponseTemplate) -> MockServer {
 }
 
 fn client(server: &MockServer) -> Client {
-    Client::new(&format!("{}/v1/", server.uri()))
+    Client::new(&format!("{}/v1/", server.uri()), Box::new(|_| {}))
 }
 
+/// A server-sent-events stream: one `data:` line per chunk, then `[DONE]`.
+fn sse(chunks: &[Value]) -> ResponseTemplate {
+    let mut body: String = chunks.iter().map(|c| format!("data: {c}\n\n")).collect();
+    body.push_str("data: [DONE]\n\n");
+
+    ResponseTemplate::new(200).set_body_raw(body, "text/event-stream")
+}
+
+/// Streams the message as a single delta, followed by the usage chunk.
 fn reply(message: &Value) -> ResponseTemplate {
-    ResponseTemplate::new(200).set_body_json(json!({
-        "choices": [{ "index": 0, "message": message }],
-        "usage": { "total_tokens": 123 }
-    }))
+    sse(&[
+        json!({ "choices": [{ "index": 0, "delta": message }] }),
+        json!({ "choices": [], "usage": { "total_tokens": 123 } }),
+    ])
 }
 
 fn user(content: &str) -> Vec<Message> {
@@ -78,7 +87,7 @@ async fn request_contains_messages_and_tools_in_openai_format() {
     client(&server).send(&messages, &tools).await.unwrap();
 
     let body = request_body(&server).await;
-    assert_eq!(body["stream"], false);
+    assert_eq!(body["stream"], true);
     assert_eq!(
         body["messages"],
         json!([
@@ -126,6 +135,7 @@ async fn tool_calls_reply_becomes_tool_calls() {
         "role": "assistant",
         "content": null,
         "tool_calls": [{
+            "index": 0,
             "id": "call-9",
             "type": "function",
             "function": { "name": "read_file", "arguments": "{\"file_name\":\"a.txt\"}" }

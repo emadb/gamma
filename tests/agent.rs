@@ -47,7 +47,7 @@ impl FakeLlm {
     }
 }
 
-#[async_trait]
+#[async_trait(?Send)]
 impl Llm for FakeLlm {
     async fn send(&self, messages: &[Message], tools: &[ToolSpec]) -> anyhow::Result<Completion> {
         self.requests.lock().unwrap().push(Request {

@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-
 use crate::message::ToolCall;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

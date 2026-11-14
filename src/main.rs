@@ -27,7 +27,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(ShellCommand::new());
     tools.register(Edit::new());
 
-    let llm = Box::new(Client::new(LLM_URL));
+    let llm = Box::new(Client::new(LLM_URL, Box::new(print_token)));
     let mut agent = Agent::new(
         llm,
         Box::new(ask_permission),
@@ -72,10 +72,16 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn chat(agent: &mut Agent, line: &str) {
-    let result = agent.chat(line).await.map(|msg| println!("$ {}", msg));
-    if let Err(e) = result {
-        eprintln!("error: {e:#}");
+    // The reply is already on the screen: print_token writes each token when it arrives.
+    match agent.chat(line).await {
+        Ok(_) => println!(),
+        Err(e) => eprintln!("error: {e:#}"),
     }
+}
+
+fn print_token(token: &str) {
+    print!("{token}");
+    let _ = std::io::stdout().flush();
 }
 
 fn ask_permission(call: &ToolCall) -> bool {

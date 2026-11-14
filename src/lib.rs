@@ -11,5 +11,5 @@ pub mod tools;
 pub use agent::{Agent, ApproveFn};
 pub use llm::Llm;
 pub use message::{Completion, Message, ToolCall};
-pub use openai::client::Client;
+pub use openai::client::{Client, TokenFn};
 pub use session_store::SessionStore;

@@ -1,33 +1,40 @@
-use anyhow::{Context, bail};
+use anyhow::bail;
 use async_trait::async_trait;
+use reqwest_sse::EventSource;
+use tokio_stream::StreamExt;
 
 use crate::{
     message::{Completion, Message, ToolCall},
-    openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall},
+    openai::{ChatRequest, Chunk, OpenAiMessage, ToolCallDelta, openai_tool::OpenaiToolCall},
     tools::ToolSpec,
 };
+
+pub type TokenFn = Box<dyn Fn(&str) + Send + Sync>;
 
 pub struct Client {
     http_client: reqwest::Client,
     base_url: String,
+    on_token: TokenFn,
 }
 
 impl Client {
-    pub fn new(base_url: &str) -> Self {
+    pub fn new(base_url: &str, on_token: TokenFn) -> Self {
         Self {
             http_client: reqwest::Client::new(),
             base_url: base_url.to_string(),
+            on_token,
         }
     }
 }
 
-#[async_trait]
+#[async_trait(?Send)]
 impl crate::Llm for Client {
     async fn send(&self, messages: &[Message], tools: &[ToolSpec]) -> anyhow::Result<Completion> {
         let body = ChatRequest {
             model: String::from("openai-model"),
             messages: messages.iter().map(to_openai).collect(),
-            stream: false,
+            stream: true,
+            stream_options: serde_json::json!({ "include_usage": true }),
             tools: tools_json(tools),
         };
 
@@ -42,22 +49,61 @@ impl crate::Llm for Client {
             bail!("Server error.")
         }
 
-        let response: OpenAiResponse = response.json::<OpenAiResponse>().await?;
+        let mut events = response.events().await?;
 
-        let message = response
-            .choices
-            .into_iter()
-            .next()
-            .context("risposta senza choices")?
-            .message;
-
-        let completion = Completion {
-            content: message.content.unwrap_or_default(),
-            tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
-            total_tokens: response.usage.total_tokens,
+        let mut completion = Completion {
+            content: String::new(),
+            tool_calls: vec![],
+            total_tokens: 0,
         };
 
+        while let Some(event) = events.next().await {
+            let data = event?.data;
+            if data == "[DONE]" {
+                break;
+            }
+
+            let chunk: Chunk = serde_json::from_str(&data)?;
+
+            if let Some(usage) = chunk.usage {
+                completion.total_tokens = usage.total_tokens;
+            }
+
+            for choice in chunk.choices {
+                if let Some(token) = choice.delta.content {
+                    (self.on_token)(&token);
+                    completion.content.push_str(&token);
+                }
+
+                for delta in choice.delta.tool_calls {
+                    merge_tool_call(&mut completion.tool_calls, delta);
+                }
+            }
+        }
+
         Ok(completion)
+    }
+}
+
+fn merge_tool_call(calls: &mut Vec<ToolCall>, delta: ToolCallDelta) {
+    if delta.index == calls.len() {
+        calls.push(ToolCall {
+            id: String::new(),
+            name: String::new(),
+            arguments: String::new(),
+        });
+    }
+
+    let call = &mut calls[delta.index];
+
+    if let Some(id) = delta.id {
+        call.id = id;
+    }
+    if let Some(name) = delta.function.name {
+        call.name = name;
+    }
+    if let Some(arguments) = delta.function.arguments {
+        call.arguments.push_str(&arguments);
     }
 }
 
