@@ -1,5 +1,5 @@
 use crate::{
-    Completion, Message, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
+    Completion, Message, SessionStore, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
 };
 
 
@@ -21,6 +21,7 @@ pub struct Agent {
     llm: Box<dyn Llm>,
     tools: ToolRegistry,
     approve: ApproveFn,
+    session_store: SessionStore
 }
 
 impl Agent {
@@ -36,6 +37,7 @@ impl Agent {
             llm,
             tools,
             approve,
+            session_store: SessionStore::new()
         }
     }
 
@@ -46,6 +48,7 @@ impl Agent {
         if result.is_err() {
             self.context.truncate(checkpoint);
         }
+        self.session_store.save(self.context.messages())?;
         result
     }
 

@@ -12,7 +12,6 @@ const INSTRUCTIONS_FILE: &str = "AGENTS.md";
 async fn main() -> anyhow::Result<()> {
 
     let system_prompt = build_system_prompt(SYSTEM_PROMPT);
-
     println!("Hello, I'm Gamma, how can I help you today?");
 
     let mut tools = ToolRegistry::new();
