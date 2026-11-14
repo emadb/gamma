@@ -6,10 +6,12 @@ use rustyline::error::ReadlineError;
 const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
 const CONTEXT_SIZE: u32 = 32000;
 const LLM_URL: &str = "http://localhost:8080/v1/";
+const INSTRUCTIONS_FILE: &str = "AGENTS.md";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let system_prompt = SYSTEM_PROMPT;
+
+    let system_prompt = build_system_prompt(SYSTEM_PROMPT);
 
     println!("Hello, I'm Gamma, how can I help you today?");
 
@@ -22,7 +24,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Edit::new());
 
     let llm = Box::new(Client::new(LLM_URL));
-    let mut agent = Agent::new(llm, Box::new(ask_permission), system_prompt, tools, CONTEXT_SIZE);
+    let mut agent = Agent::new(llm, Box::new(ask_permission), &system_prompt, tools, CONTEXT_SIZE);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -44,6 +46,13 @@ async fn main() -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn build_system_prompt(system_prompt: &str) -> String {
+    match std::fs::read_to_string(INSTRUCTIONS_FILE) {
+        Ok(instructions) => format!("{system_prompt}\n\n# Project instructions ({INSTRUCTIONS_FILE})\n\n{instructions}"),
+        _ => system_prompt.to_string()
+    }
 }
 
 async fn chat(agent: &mut Agent, line: &str) {
