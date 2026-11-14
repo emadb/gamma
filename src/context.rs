@@ -16,7 +16,7 @@ impl Context {
             }],
             system_prompt: system_prompt,
             token_count: 0,
-            token_threshold: context_size / 100 * 80,
+            token_threshold: context_size * 4 / 5, // 80%
         }
     }
 

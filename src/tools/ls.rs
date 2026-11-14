@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use crate::tools::Tool;
 
+const MAX_ENTRIES:usize = 500;
+
 #[derive(Deserialize, JsonSchema)]
 struct LsArgs {
     path: String,
@@ -28,7 +30,7 @@ impl Tool for Ls {
     }
 
     fn description(&self) -> &str {
-        "List files and directories in a path. Output is a tree-like listing with a cap of 200 items on the number of entries."
+        "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries."
     }
 
     fn schema(&self) -> serde_json::Value {
@@ -38,9 +40,7 @@ impl Tool for Ls {
     async fn execute(&self, args: String) -> anyhow::Result<String> {
         let args: LsArgs = serde_json::from_str(args.as_str())?;
         let target = self.root.join(&args.path);
-
-        let entries: Vec<PathBuf> = fs::read_dir(&target)
-            .unwrap()
+        let entries: Vec<PathBuf> = fs::read_dir(&target)?
             .filter_map(Result::ok)
             .map(|e| e.path().to_path_buf())
             .collect();
@@ -48,18 +48,18 @@ impl Tool for Ls {
         let cap = entries.len();
         let mut lines: Vec<String> = entries
             .iter()
-            .take(200)
+            .take(MAX_ENTRIES)
             .map(|p| {
-                let rel = p.strip_prefix(&self.root).unwrap_or(p);
-                let icon = if p.is_dir() { "d" } else { " " };
-                format!("{icon} {}", rel.display())
+                let file = p.strip_prefix(&self.root).unwrap_or(p);
+                let icon = if p.is_dir() { "📁" } else { "📄" };
+                format!("{icon} {}", file.display())
             })
             .collect();
 
         lines.insert(0, format!("{} entries\n---", cap));
 
-        if cap >= 200 {
-            lines.push("(truncated at 200 entries)".to_string());
+        if cap > MAX_ENTRIES {
+            lines.push(format!("(truncated at {MAX_ENTRIES} entries)"));
         }
 
         Ok(lines.join("\n"))

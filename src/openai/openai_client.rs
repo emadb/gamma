@@ -1,4 +1,4 @@
-use anyhow::Context;
+use anyhow::{Context, bail};
 use reqwest::Client;
 
 use crate::{
@@ -37,9 +37,13 @@ impl OpenaiClient {
             .send()
             .await?;
 
-        let ress: OpenAiResponse = response.json::<OpenAiResponse>().await?;
+        if !response.status().is_success() {
+            bail!("Server error.")
+        }
 
-        let message = ress
+        let response: OpenAiResponse = response.json::<OpenAiResponse>().await?;
+
+        let message = response
             .choices
             .into_iter()
             .next()
@@ -47,16 +51,16 @@ impl OpenaiClient {
             .message;
 
         let chat_response = Message::Assistant {
-            content: message.content.clone(),
+            content: message.content.unwrap_or_default(),
             tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
         };
 
         let completion = Completion{
             message: chat_response,
             usage: Usage{
-                prompt_tokens: ress.usage.prompt_tokens,
-                completion_tokens: ress.usage.completion_tokens,
-                total_tokens: ress.usage.total_tokens,
+                prompt_tokens: response.usage.prompt_tokens,
+                completion_tokens: response.usage.completion_tokens,
+                total_tokens: response.usage.total_tokens,
             }
         };
 
@@ -97,7 +101,7 @@ fn to_openai(m: &Message) -> OpenAiMessage {
 
     OpenAiMessage {
         role: role.to_string(),
-        content: m.content().to_string(),
+        content: Some(m.content().to_string()),
         tool_calls,
         tool_call_id,
     }

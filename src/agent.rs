@@ -36,6 +36,8 @@ impl Agent {
     pub async fn chat(&mut self, prompt: &str) -> anyhow::Result<Message> {
         self.context.push_user(prompt);
         for _ in 0..MAX_ITERATIONS {
+            self.context.compact_if_needed();
+
             let completion = self
                 .client
                 .send(self.context.messages(), self.tools.specs())
@@ -53,7 +55,6 @@ impl Agent {
             };
 
             if tools.is_empty() {
-                self.context.compact_if_needed();
                 return Ok(completion.message);
             }
 
@@ -69,7 +70,7 @@ impl Agent {
 
         match self.tools.get(&tool_call.name) {
             Some(tool) => {
-                if self.ask_permission(tool_call.name) {
+                if self.ask_permission(tool_call.name, &tool_call.arguments) {
                     match tool.execute(tool_call.arguments).await {
                         Ok(content) => ToolResult {
                             id: tool_call.id,
@@ -88,15 +89,15 @@ impl Agent {
                 }
             },
             None => ToolResult {
-                id: String::from("unknown"),
+                id: String::from(tool_call.id),
                 content: format!("Unknown tool: {}", tool_call.name),
             },
         }
     }
 
-    fn ask_permission(&self, tool_name: String) -> bool {
+    fn ask_permission(&self, tool_name: String, args: &String) -> bool {
         let term = console::Term::stdout();
-        print!("Proceed with the execution of {tool_name}? [y/N]");
+        print!("Proceed with the execution of {tool_name} with these arguments: {args}? [y/N]");
         let _ = std::io::stdout().flush();
 
         match term.read_char() {

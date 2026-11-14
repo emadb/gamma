@@ -38,7 +38,8 @@ struct Choice {
 #[derive(Debug, Serialize, Deserialize)]
 struct OpenAiMessage {
     role: String,
-    content: String,
+    content: Option<String>,
+    // TODO: Servono questi attributi?
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tool_calls: Vec<OpenaiToolCall>,
     #[serde(skip_serializing_if = "Option::is_none")]

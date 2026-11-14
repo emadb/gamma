@@ -5,6 +5,8 @@ use serde::Deserialize;
 use std::fs;
 use std::path::PathBuf;
 
+const MAX_LINES: usize = 2000;
+
 #[derive(Deserialize, JsonSchema)]
 struct ReadFileArgs {
     #[serde()]
@@ -45,23 +47,20 @@ impl Tool for ReadFile {
 
         let content: std::io::Result<String> = fs::read_to_string(&file_name);
         if content.is_err() {
-            anyhow::bail!(format!("Error while reading {}", file_name.display()));
+            anyhow::bail!(format!("Error while reading file {}: {}", file_name.display(), content.unwrap_err()));
         }
 
         let lines = content.unwrap();
 
-        let mut n = 0;
         let mut string_line: Vec<String> = lines
             .lines()
-            .take(2000)
-            .map(|l| {
-                n += 1;
-                format!("{:>5}\t{}", n, l)
-            })
+            .enumerate()
+            .take(MAX_LINES)
+            .map(|(n,l)| format!("{:>5}\t{}", n, l))
             .collect();
 
-        if lines.lines().count() > 2000 {
-            string_line.push(format!("[...more {} lines...]", lines.lines().count()));
+        if lines.lines().count() > MAX_LINES {
+            string_line.push(format!("[...more {} lines...]", lines.lines().count() - MAX_LINES));
         }
 
         Ok(string_line.join("\n"))

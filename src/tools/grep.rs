@@ -1,18 +1,23 @@
+use std::default;
+
 use crate::tools::{Tool};
+use anyhow::Context;
 use async_trait::async_trait;
 use grep::{
     regex::RegexMatcher,
     searcher::{BinaryDetection, SearcherBuilder, sinks::UTF8},
 };
+use ignore::WalkBuilder;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::{fs, path::PathBuf};
+
+const MAX_MATCHES: usize = 200;
 
 #[derive(Deserialize, JsonSchema)]
 struct GrepArgs {
     #[serde()]
     pattern: String,
-    path: String,
+    path: Option<String>,
 }
 
 pub struct Grep {}
@@ -39,43 +44,53 @@ impl Tool for Grep {
 
     async fn execute(&self, args: String) -> anyhow::Result<String> {
         let args: GrepArgs = serde_json::from_str(args.as_str())?;
-        let matches = search(&args.pattern, args.path)?;
+        let path = args.path.as_deref().unwrap_or(".");
+        let matches = search(&args.pattern, path)?;
 
-        Ok(matches.join("\n"))
+        Ok(matches)
     }
 }
 
 // taken from https://github.com/BurntSushi/ripgrep/blob/master/crates/grep/examples/simplegrep.rs
-fn search(pattern: &str, path: String) -> anyhow::Result<Vec<String>> {
-    let matcher = RegexMatcher::new_line_matcher(pattern)?;
+fn search(pattern: &str, path: &str) -> anyhow::Result<String> {
+    let matcher = RegexMatcher::new_line_matcher(pattern)
+        .with_context(|| format!("invalid regex: {pattern}"))?;
+
     let mut searcher = SearcherBuilder::new()
         .binary_detection(BinaryDetection::quit(b'\x00'))
         .line_number(true)
         .build();
 
-    let files: Vec<PathBuf> = fs::read_dir(path)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|entry| entry.is_file())
-        .take(200)
-        .collect();
-    let mut matches = Vec::new();
+    let mut results = String::new();
+    let mut count = 0;
 
-    for file in files {
-        searcher.search_path(
+    for entry in WalkBuilder::new(path).build() {
+        let Ok(entry) = entry else { continue };
+
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+
+        let file = entry.path();
+        let _ = searcher.search_path(
             &matcher,
-            &file,
+            file,
             UTF8(|line_number, line| {
-                matches.push(format!(
-                    "{}:{}:{}",
-                    file.display(),
-                    line_number,
-                    line.trim_end()
-                ));
-                Ok(true)
+                results.push_str(&format!("{}:{line_number}:{line}", file.display()));
+                count += 1;
+                Ok(count < MAX_MATCHES)
             }),
-        )?;
+        );
+
+        if count >= MAX_MATCHES {
+            results.push_str(&format!("[stopped after {MAX_MATCHES} matches: refine the pattern]\n"));
+            break;
+        }
     }
 
-    Ok(matches)
+    if results.is_empty() {
+        results.push_str("No matches found.");
+    }
+
+    Ok(results)
 }

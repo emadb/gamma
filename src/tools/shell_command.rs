@@ -1,3 +1,4 @@
+use anyhow::{bail, Context};
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -45,16 +46,20 @@ impl Tool for ShellCommand {
             .kill_on_drop(true)
             .spawn()?;
 
-        let limit = Duration::from_millis(5000);
+        let limit = Duration::from_secs(60);
 
-        let result = match tokio::time::timeout(limit, child.wait_with_output()).await {
-            Ok(out) => format!("{:?}", out?),
-            Err(_) => format!(
-                "Comando terminato: timeout di {}s superato",
-                limit.as_secs()
-            ),
+        let output = match tokio::time::timeout(limit, child.wait_with_output()).await {
+            Ok(result) => result.context("failed to wait for the command")?,
+            Err(_) => bail!("command timed out after {}s", limit.as_secs()),
         };
 
-        Ok(result)
+        Ok(format_output(&output))
     }
+}
+
+fn format_output(output: &std::process::Output) -> String {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    format!("{}\n\nstdout:\n{stdout}\n\nstderr:\n{stderr}", output.status)
 }
