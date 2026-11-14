@@ -52,6 +52,24 @@ impl Agent {
         result
     }
 
+    pub async fn compact(&mut self) -> anyhow::Result<()> {
+        let mut messages = self.context.messages().to_vec();
+        messages.push(Message::User { content: SUMMARY_PROMPT.to_string() });
+        let completion = self.llm.send(&messages, &[]).await?;
+        self.context.reset(completion.content.as_str());
+
+        Ok(())
+    }
+
+    pub fn resume(&mut self) -> anyhow::Result<Option<String>> {
+        let result: Option<(String,Vec<Message>)> = SessionStore::load()?;
+        if let Some((file, history)) = result {
+            self.context.from_history(history);
+            return Ok(Some(file))
+        }
+        Ok(None)
+    }
+
     async fn run_turn(&mut self) -> anyhow::Result<String> {
         for _ in 0..MAX_ITERATIONS {
             self.context.prune_tool_outputs();
@@ -102,14 +120,4 @@ impl Agent {
             },
         }
     }
-
-    pub async fn compact(&mut self) -> anyhow::Result<()> {
-        let mut messages = self.context.messages().to_vec();
-        messages.push(Message::User { content: SUMMARY_PROMPT.to_string() });
-        let completion = self.llm.send(&messages, &[]).await?;
-        self.context.reset(completion.content.as_str());
-
-        Ok(())
-    }
-
 }
