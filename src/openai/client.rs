@@ -2,7 +2,7 @@ use anyhow::{Context, bail};
 use async_trait::async_trait;
 
 use crate::{
-    message::{Completion, Message, ToolCall, Usage}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::ToolSpec,
+    message::{Completion, Message, ToolCall}, openai::{ChatRequest, OpenAiMessage, OpenAiResponse, openai_tool::OpenaiToolCall}, tools::ToolSpec,
 };
 
 pub struct Client {
@@ -54,18 +54,10 @@ impl crate::Llm for Client {
             .context("risposta senza choices")?
             .message;
 
-        let chat_response = Message::Assistant {
+        let completion = Completion{
             content: message.content.unwrap_or_default(),
             tool_calls: message.tool_calls.into_iter().map(ToolCall::from).collect(),
-        };
-
-        let completion = Completion{
-            message: chat_response,
-            usage: Usage{
-                // prompt_tokens: response.usage.prompt_tokens,
-                // completion_tokens: response.usage.completion_tokens,
-                total_tokens: response.usage.total_tokens,
-            }
+            total_tokens: response.usage.total_tokens,
         };
 
         Ok(completion)

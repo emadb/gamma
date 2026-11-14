@@ -1,6 +1,9 @@
 pub struct Completion {
-    pub message: Message,
-    pub usage: Usage,
+    pub content: String,
+    pub tool_calls: Vec<ToolCall>,
+    pub total_tokens: u32,
+    // pub message: Message,
+    // pub usage: Usage,
 }
 
 pub struct Usage {

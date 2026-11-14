@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
-use gamma::{Agent, Approve, Completion, Llm, Message, ToolCall, Usage};
+use gamma::{Agent, ApproveFn, Completion, Llm, Message, ToolCall, Usage};
 
 const SYSTEM_PROMPT: &str = "system prompt";
 const CONTEXT_SIZE: u32 = 32000;
@@ -106,7 +106,7 @@ fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Comple
     })
 }
 
-fn agent(llm: &FakeLlm, approve: Approve) -> Agent {
+fn agent(llm: &FakeLlm, approve: ApproveFn) -> Agent {
     let mut tools = ToolRegistry::new();
     tools.register(Echo);
 
@@ -119,11 +119,11 @@ fn agent(llm: &FakeLlm, approve: Approve) -> Agent {
     )
 }
 
-fn allow() -> Approve {
+fn allow() -> ApproveFn {
     Box::new(|_| true)
 }
 
-fn deny() -> Approve {
+fn deny() -> ApproveFn {
     Box::new(|_| false)
 }
 
@@ -191,7 +191,7 @@ async fn approved_tool_output_reaches_the_model() {
 async fn approval_receives_the_tool_call() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let recorder = Arc::clone(&seen);
-    let approve: Approve = Box::new(move |call| {
+    let approve: ApproveFn = Box::new(move |call| {
         recorder
             .lock()
             .unwrap()

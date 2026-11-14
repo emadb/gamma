@@ -1,9 +1,9 @@
 use crate::{
-    Message, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
+    Completion, Message, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
 };
 
-/// Decides if the agent can execute a tool call.
-pub type Approve = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
+
+pub type ApproveFn = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
 
 const MAX_ITERATIONS: u8 = 10;
 const SUMMARY_PROMPT: &str = "\
@@ -20,13 +20,13 @@ pub struct Agent {
     context: Context,
     llm: Box<dyn Llm>,
     tools: ToolRegistry,
-    approve: Approve,
+    approve: ApproveFn,
 }
 
 impl Agent {
     pub fn new(
         llm: Box<dyn Llm>,
-        approve: Approve,
+        approve: ApproveFn,
         system_prompt: &str,
         tools: ToolRegistry,
         context_size: u32,
@@ -53,20 +53,23 @@ impl Agent {
         for _ in 0..MAX_ITERATIONS {
             self.context.prune_tool_outputs();
 
-            let completion = self
+            let Completion{ content, tool_calls, total_tokens } = self
                 .llm
                 .send(self.context.messages(), &self.tools.specs())
                 .await?;
-            self.context.update_tokens(completion.usage.total_tokens);
-            self.context.push_assistant(completion.message.clone());
-            let tools = completion.message.tool_calls();
 
-            if tools.is_empty() {
-                return Ok(completion.message.content().to_string());
+            self.context.update_tokens(total_tokens);
+            self.context.push_assistant(Message::Assistant {
+                content: content.clone(),
+                tool_calls: tool_calls.clone()
+            });
+
+            if tool_calls.is_empty() {
+                return Ok(content);
             }
 
-            for t in tools {
-                let result = self.execute_tool(t).await;
+            for t in tool_calls {
+                let result = self.execute_tool(&t).await;
                 self.context.push_tool(result);
             }
         }
@@ -105,7 +108,7 @@ impl Agent {
         let mut messages = self.context.messages().to_vec();
         messages.push(Message::User { content: SUMMARY_PROMPT.to_string() });
         let completion = self.llm.send(&messages, &[]).await?;
-        self.context.reset(completion.message.content());
+        self.context.reset(completion.content.as_str());
 
         Ok(())
     }

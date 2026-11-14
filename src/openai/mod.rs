@@ -49,26 +49,5 @@ struct OpenAiMessage {
 
 #[derive(Debug, Deserialize)]
 struct Usage {
-    completion_tokens: u32,
-    prompt_tokens: u32,
     total_tokens: u32,
-    // prompt_tokens_details: Option<PromptTokensDetails>,
 }
-
-// #[derive(Debug, Deserialize)]
-// struct PromptTokensDetails {
-//     cached_tokens: u32,
-// }
-
-// #[derive(Debug, Deserialize)]
-// struct Timings {
-//     cache_n: u32,
-//     prompt_n: u32,
-//     prompt_ms: f64,
-//     prompt_per_token_ms: f64,
-//     prompt_per_second: f64,
-//     predicted_n: u32,
-//     predicted_ms: f64,
-//     predicted_per_token_ms: f64,
-//     predicted_per_second: f64,
-// }
