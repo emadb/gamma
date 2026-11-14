@@ -31,7 +31,16 @@ impl Agent {
     }
 
     pub async fn chat(&mut self, prompt: &str) -> anyhow::Result<Message> {
+        let checkpoint = self.context.len();
         self.context.push_user(prompt);
+        let result = self.run_turn().await;
+        if result.is_err() {
+            self.context.truncate(checkpoint);
+        }
+        result
+    }
+
+    async fn run_turn(&mut self) -> anyhow::Result<Message> {
         for _ in 0..MAX_ITERATIONS {
             self.context.prune_tool_outputs();
 
@@ -52,7 +61,7 @@ impl Agent {
                 self.context.push_tool(result);
             }
         }
-        anyhow::bail!("max iterations ({MAX_ITERATIONS}) reached")
+        anyhow::bail!("[stopped after {MAX_ITERATIONS} tool iterations, send a message to continue]")
     }
 
     async fn execute_tool(&self, tool_call: &ToolCall) -> ToolResult {

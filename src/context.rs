@@ -21,6 +21,13 @@ impl Context {
         }
     }
 
+    pub fn len(&self) -> usize {
+        self.history.len()
+    }
+    pub fn truncate(&mut self, size: usize) {
+        self.history.truncate(size);
+    }
+
     pub fn messages(&self) -> &[Message] {
         &self.history
     }

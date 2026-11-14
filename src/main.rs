@@ -37,11 +37,16 @@ async fn main() -> anyhow::Result<()> {
             "/quit" => break,
             "/compact" => agent.compact().await?,
             line => {
-                let response: Message = agent.chat(line).await?;
-                println!("$ {}", response.content());
+                report(agent.chat(line).await.map(|msg| println!("$ {}", msg.content())));
             }
         }
     }
 
     Ok(())
 }
+fn report(result: anyhow::Result<()>) {
+    if let Err(e) = result {
+        eprintln!("error: {e:#}");
+    }
+}
+
