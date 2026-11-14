@@ -3,7 +3,6 @@ use std::io::Write;
 use gamma::{Agent, Client, ToolCall, tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile}};
 use rustyline::error::ReadlineError;
 
-
 const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
 const CONTEXT_SIZE: u32 = 32000;
 const LLM_URL: &str = "http://localhost:8080/v1/";
@@ -28,25 +27,30 @@ async fn main() -> anyhow::Result<()> {
     let mut rl = rustyline::DefaultEditor::new()?;
 
     loop {
-        let line = match rl.readline("> ") {
+        let prompt = match rl.readline("> ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
             Err(e) => {println!("Error: {e}"); break;},
         };
-        let _ = rl.add_history_entry(line.as_str());
+        let _ = rl.add_history_entry(prompt.as_str());
         println!();
 
-        match line.trim() {
+        match prompt.trim() {
             "/quit" => break,
             "" => break,
             "/compact" => agent.compact().await?,
-            line => {
-                report(agent.chat(line).await.map(|msg| println!("$ {}", msg)));
-            }
+            prompt => chat(&mut agent, prompt).await,
         }
     }
 
     Ok(())
+}
+
+async fn chat(agent: &mut Agent, line: &str) {
+    let result = agent.chat(line).await.map(|msg| println!("$ {}", msg));
+    if let Err(e) = result {
+        eprintln!("error: {e:#}");
+    }
 }
 
 fn ask_permission(call: &ToolCall) -> bool {
@@ -62,10 +66,3 @@ fn ask_permission(call: &ToolCall) -> bool {
         _ => false,
     }
 }
-
-fn report(result: anyhow::Result<()>) {
-    if let Err(e) = result {
-        eprintln!("error: {e:#}");
-    }
-}
-

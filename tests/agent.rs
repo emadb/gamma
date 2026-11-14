@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
-use gamma::{Agent, ApproveFn, Completion, Llm, Message, ToolCall, Usage};
+use gamma::{Agent, ApproveFn, Completion, Llm, Message, ToolCall};
 
 const SYSTEM_PROMPT: &str = "system prompt";
 const CONTEXT_SIZE: u32 = 32000;
