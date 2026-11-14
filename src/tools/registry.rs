@@ -10,13 +10,13 @@ pub struct ToolSpec {
 }
 
 pub struct ToolRegistry {
-    tools: std::collections::HashMap<String, Box<dyn Tool>>,
+    tools: std::collections::BTreeMap<String, Box<dyn Tool>>,
 }
 
 impl ToolRegistry {
     pub fn new() -> Self {
         Self {
-            tools: std::collections::HashMap::new(),
+            tools: std::collections::BTreeMap::new(),
         }
     }
 

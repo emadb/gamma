@@ -3,6 +3,11 @@ name = "gamma"
 version = "0.1.0"
 edition = "2024"
 
+[lints.clippy]
+all = "warn"
+needless_pass_by_value = "warn"
+ptr_arg = "warn"
+
 [dependencies]
 anyhow = "1.0.104"
 async-trait = "0.1.92"

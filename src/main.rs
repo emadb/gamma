@@ -28,7 +28,7 @@ async fn main() -> anyhow::Result<()> {
         let line = match rl.readline("> ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
-            Err(e) => e.to_string(),
+            Err(e) => {println!("Error: {e}"); break;},
         };
 
         println!();
