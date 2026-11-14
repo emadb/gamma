@@ -98,11 +98,9 @@ fn tool_call(id: &str, name: &str, arguments: &str) -> anyhow::Result<Completion
 
 fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Completion> {
     Ok(Completion {
-        message: Message::Assistant {
-            content: content.to_string(),
-            tool_calls,
-        },
-        usage: Usage { total_tokens: 0 },
+        content: content.to_string(),
+        tool_calls,
+        total_tokens: 0
     })
 }
 

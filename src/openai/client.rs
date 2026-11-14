@@ -28,7 +28,7 @@ impl crate::Llm for Client {
         tools: &[ToolSpec],
     ) -> anyhow::Result<Completion> {
         let body = ChatRequest {
-            model: String::from("gemma4"),
+            model: String::from("openai-model"),
             messages: messages.iter().map(to_openai).collect(),
             stream: false,
             tools: tools_json(tools),
@@ -82,6 +82,7 @@ fn tools_json(specs: &[ToolSpec]) -> serde_json::Value {
     serde_json::json!(jtool)
 }
 
+// TODO: verificare corretta gestione di tool_cal_id
 fn to_openai(m: &Message) -> OpenAiMessage {
     let (role, tool_calls, tool_call_id) = match m {
         Message::System { .. } => ("system", vec![], None),

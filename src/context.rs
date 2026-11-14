@@ -1,4 +1,4 @@
-use crate::{message::Message, tools::ToolResult};
+use crate::{ToolCall, message::Message, tools::ToolResult};
 
 const RECENTS_TO_KEEP: usize = 10;
 pub struct Context {
@@ -42,8 +42,11 @@ impl Context {
         });
     }
 
-    pub fn push_assistant(&mut self, message: Message) {
-        self.history.push(message);
+    pub fn push_assistant(&mut self, content: String, tool_calls: Vec<ToolCall>) {
+        self.history.push(Message::Assistant {
+            content,
+            tool_calls
+        });
     }
 
     pub fn push_tool(&mut self, tool_result: ToolResult) {

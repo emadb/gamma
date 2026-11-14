@@ -59,10 +59,7 @@ impl Agent {
                 .await?;
 
             self.context.update_tokens(total_tokens);
-            self.context.push_assistant(Message::Assistant {
-                content: content.clone(),
-                tool_calls: tool_calls.clone()
-            });
+            self.context.push_assistant(content.clone(), tool_calls.clone());
 
             if tool_calls.is_empty() {
                 return Ok(content);
@@ -84,7 +81,6 @@ impl Agent {
                 content: format!("Unknown tool: {}", tool_call.name),
             }
         };
-
         if !(self.approve)(tool_call) {
             return ToolResult {
                 id: tool_call.id.clone(),
