@@ -1,7 +1,8 @@
 use std::io::Write;
+use std::path::Path;
 
 use gamma::{
-    Agent, Client, ToolCall,
+    Agent, Client, SessionStore, ToolCall,
     tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -9,12 +10,14 @@ use rustyline::error::ReadlineError;
 const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
 const CONTEXT_SIZE: u32 = 32000;
 const LLM_URL: &str = "http://localhost:8080/v1/";
+const SESSIONS_DIR: &str = ".gamma/sessions";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!("Hello, I'm Gamma, how can I help you today?");
 
-    let system_prompt = gamma::system_prompt::build_system_prompt(SYSTEM_PROMPT);
+    let system_prompt = gamma::system_prompt::build_system_prompt(SYSTEM_PROMPT, Path::new("."));
+    let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
 
     let mut tools = ToolRegistry::new();
     tools.register(Ls::new(std::env::current_dir()?));
@@ -31,12 +34,13 @@ async fn main() -> anyhow::Result<()> {
         &system_prompt,
         tools,
         CONTEXT_SIZE,
+        session_store,
     );
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
     loop {
-        let prompt = match rl.readline("> ") {
+        let prompt = match rl.readline("Γ ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
             Err(e) => {

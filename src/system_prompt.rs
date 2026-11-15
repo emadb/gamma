@@ -1,11 +1,13 @@
+use std::path::Path;
+
 use crate::skills::{SkillSpec, load_skills};
 
 const INSTRUCTION_FILE: &str = "AGENTS.md";
 
-pub fn build_system_prompt(system_prompt: &str) -> String {
-    let skills = load_skills("./.gamma/skills/");
+pub fn build_system_prompt(system_prompt: &str, root: &Path) -> String {
+    let skills = load_skills(&root.join(".gamma/skills"));
 
-    let mut prompt = match std::fs::read_to_string(INSTRUCTION_FILE) {
+    let mut prompt = match std::fs::read_to_string(root.join(INSTRUCTION_FILE)) {
         Ok(instructions) => format!(
             "{system_prompt}\n\n\
             # Project instructions ({INSTRUCTION_FILE})\n\n\

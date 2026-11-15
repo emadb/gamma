@@ -6,7 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
-use gamma::{Agent, ApproveFn, Completion, Llm, Message, ToolCall};
+use gamma::{Agent, ApproveFn, Completion, Llm, Message, SessionStore, ToolCall};
+
+mod common;
+use common::TempDir;
 
 const SYSTEM_PROMPT: &str = "system prompt";
 const CONTEXT_SIZE: u32 = 32000;
@@ -82,6 +85,28 @@ impl Tool for Echo {
     }
 }
 
+/// Always fails.
+struct Fail;
+
+#[async_trait]
+impl Tool for Fail {
+    fn name(&self) -> &'static str {
+        "fail"
+    }
+
+    fn description(&self) -> &'static str {
+        "Always fails"
+    }
+
+    fn schema(&self) -> serde_json::Value {
+        serde_json::json!({ "type": "object" })
+    }
+
+    async fn execute(&self, _args: &str) -> anyhow::Result<String> {
+        anyhow::bail!("disk full")
+    }
+}
+
 fn text(content: &str) -> anyhow::Result<Completion> {
     completion(content, vec![])
 }
@@ -96,6 +121,18 @@ fn tool_call(id: &str, name: &str, arguments: &str) -> anyhow::Result<Completion
     completion("", vec![call])
 }
 
+fn call(id: &str, name: &str) -> ToolCall {
+    ToolCall {
+        id: id.to_string(),
+        name: name.to_string(),
+        arguments: "{}".to_string(),
+    }
+}
+
+fn with_tokens(reply: anyhow::Result<Completion>, total_tokens: u32) -> anyhow::Result<Completion> {
+    reply.map(|c| Completion { total_tokens, ..c })
+}
+
 fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Completion> {
     Ok(Completion {
         content: content.to_string(),
@@ -104,9 +141,10 @@ fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Comple
     })
 }
 
-fn agent(llm: &FakeLlm, approve: ApproveFn) -> Agent {
+fn agent(llm: &FakeLlm, approve: ApproveFn, sessions: &TempDir) -> Agent {
     let mut tools = ToolRegistry::new();
     tools.register(Echo);
+    tools.register(Fail);
 
     Agent::new(
         Box::new(llm.clone()),
@@ -114,6 +152,7 @@ fn agent(llm: &FakeLlm, approve: ApproveFn) -> Agent {
         SYSTEM_PROMPT,
         tools,
         CONTEXT_SIZE,
+        SessionStore::new(sessions.path()).unwrap(),
     )
 }
 
@@ -154,13 +193,14 @@ fn roles(messages: &[Message]) -> Vec<&'static str> {
 #[tokio::test]
 async fn reply_without_tool_calls_is_returned() {
     let llm = FakeLlm::new(vec![text("hello")]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     let reply = agent.chat("hi").await.unwrap();
 
     assert_eq!(reply, "hello");
     assert_eq!(llm.request_count(), 1);
-    assert_eq!(llm.tools(0), ["echo"]);
+    assert_eq!(llm.tools(0), ["echo", "fail"]);
 
     let messages = llm.messages(0);
     assert_eq!(roles(&messages), ["system", "user"]);
@@ -171,7 +211,8 @@ async fn reply_without_tool_calls_is_returned() {
 #[tokio::test]
 async fn approved_tool_output_reaches_the_model() {
     let llm = FakeLlm::new(vec![tool_call("call-1", "echo", "{\"a\":1}"), text("done")]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     let reply = agent.chat("run echo").await.unwrap();
 
@@ -198,7 +239,8 @@ async fn approval_receives_the_tool_call() {
     });
 
     let llm = FakeLlm::new(vec![tool_call("call-1", "echo", "{}"), text("done")]);
-    let mut agent = agent(&llm, approve);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, approve, &sessions);
 
     agent.chat("run echo").await.unwrap();
 
@@ -211,7 +253,8 @@ async fn approval_receives_the_tool_call() {
 #[tokio::test]
 async fn denied_tool_is_not_executed() {
     let llm = FakeLlm::new(vec![tool_call("call-1", "echo", "{}"), text("ok")]);
-    let mut agent = agent(&llm, deny());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, deny(), &sessions);
 
     agent.chat("run echo").await.unwrap();
 
@@ -227,7 +270,8 @@ async fn denied_tool_is_not_executed() {
 #[tokio::test]
 async fn unknown_tool_is_reported_with_the_call_id() {
     let llm = FakeLlm::new(vec![tool_call("call-7", "missing", "{}"), text("ok")]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     agent.chat("run missing").await.unwrap();
 
@@ -245,7 +289,8 @@ async fn iteration_limit_keeps_the_work_in_the_history() {
     replies.push(text("continued"));
 
     let llm = FakeLlm::new(replies);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     let notice = agent.chat("loop").await.unwrap();
     assert!(
@@ -270,7 +315,8 @@ async fn failed_turn_is_removed_from_the_history() {
         Err(anyhow::anyhow!("server down")),
         text("hello"),
     ]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     let error = agent.chat("first").await.unwrap_err();
     assert_eq!(error.to_string(), "server down");
@@ -285,7 +331,8 @@ async fn failed_turn_is_removed_from_the_history() {
 #[tokio::test]
 async fn compact_replaces_the_history_with_the_summary() {
     let llm = FakeLlm::new(vec![text("hello"), text("the summary"), text("after")]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     agent.chat("hi").await.unwrap();
     agent.compact().await.unwrap();
@@ -313,7 +360,8 @@ async fn failed_compact_keeps_the_history() {
         Err(anyhow::anyhow!("server down")),
         text("after"),
     ]);
-    let mut agent = agent(&llm, allow());
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
 
     agent.chat("hi").await.unwrap();
     agent.compact().await.unwrap_err();
@@ -323,4 +371,158 @@ async fn failed_compact_keeps_the_history() {
         roles(&llm.messages(2)),
         ["system", "user", "assistant", "user"]
     );
+}
+
+#[tokio::test]
+async fn several_tool_calls_in_one_reply_run_in_order() {
+    let calls = vec![call("call-1", "echo"), call("call-2", "echo")];
+    let llm = FakeLlm::new(vec![completion("", calls), text("done")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    agent.chat("run twice").await.unwrap();
+
+    let messages = llm.messages(1);
+    assert_eq!(
+        roles(&messages),
+        ["system", "user", "assistant", "tool", "tool"]
+    );
+    assert_eq!(
+        tool_outputs(&messages),
+        [
+            ("call-1".to_string(), "echo: {}".to_string()),
+            ("call-2".to_string(), "echo: {}".to_string()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn tool_error_is_sent_to_the_model() {
+    let llm = FakeLlm::new(vec![tool_call("call-1", "fail", "{}"), text("sorry")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    let reply = agent.chat("run fail").await.unwrap();
+
+    assert_eq!(reply, "sorry");
+    assert_eq!(
+        tool_outputs(&llm.messages(1)),
+        [("call-1".to_string(), "disk full".to_string())]
+    );
+}
+
+#[tokio::test]
+async fn old_tool_outputs_are_pruned_above_80_percent_of_the_context() {
+    const PRUNED: &str = "[output removed to free up context: call the tool again if needed]";
+
+    // Six tool calls; the sixth reply reports 30000 tokens, above 80% of 32000.
+    let mut replies: Vec<_> = (0..5)
+        .map(|i| tool_call(&format!("call-{i}"), "echo", "{}"))
+        .collect();
+    replies.push(with_tokens(tool_call("call-5", "echo", "{}"), 30_000));
+    replies.push(text("done"));
+
+    let llm = FakeLlm::new(replies);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    agent.chat("go").await.unwrap();
+
+    // Below the threshold nothing is pruned.
+    let before = tool_outputs(&llm.messages(5));
+    assert!(before.iter().all(|(_, content)| content != PRUNED));
+
+    // system + user + 6 * (assistant + tool): only the outputs before the
+    // last 10 messages are pruned.
+    let after = tool_outputs(&llm.messages(6));
+    let contents: Vec<&str> = after.iter().map(|(_, c)| c.as_str()).collect();
+    assert_eq!(
+        contents,
+        [
+            PRUNED, "echo: {}", "echo: {}", "echo: {}", "echo: {}", "echo: {}"
+        ]
+    );
+}
+
+/// The session files in a directory, sorted by name.
+fn session_files(dir: &TempDir) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    files.sort();
+    files
+}
+
+fn write_session(dir: &TempDir, name: &str, history: &[Message]) {
+    let json = serde_json::to_string(history).unwrap();
+    std::fs::write(dir.path().join(name), json).unwrap();
+}
+
+#[tokio::test]
+async fn chat_saves_the_conversation() {
+    let llm = FakeLlm::new(vec![text("hello")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    agent.chat("hi").await.unwrap();
+
+    let files = session_files(&sessions);
+    assert_eq!(files.len(), 1);
+
+    let saved: Vec<Message> =
+        serde_json::from_str(&std::fs::read_to_string(&files[0]).unwrap()).unwrap();
+    assert_eq!(roles(&saved), ["system", "user", "assistant"]);
+    assert_eq!(saved[1].content(), "hi");
+    assert_eq!(saved[2].content(), "hello");
+}
+
+#[tokio::test]
+async fn resume_continues_the_saved_conversation() {
+    let sessions = TempDir::new("sessions");
+    let first = FakeLlm::new(vec![text("hello")]);
+    agent(&first, allow(), &sessions).chat("hi").await.unwrap();
+
+    let second = FakeLlm::new(vec![text("welcome back")]);
+    let mut agent = agent(&second, allow(), &sessions);
+    let restored = agent.resume().unwrap();
+    agent.chat("next").await.unwrap();
+
+    assert!(restored.is_some());
+    let messages = second.messages(0);
+    assert_eq!(roles(&messages), ["system", "user", "assistant", "user"]);
+    assert_eq!(messages[1].content(), "hi");
+    assert_eq!(messages[2].content(), "hello");
+    assert_eq!(messages[3].content(), "next");
+}
+
+#[tokio::test]
+async fn resume_without_a_saved_session_keeps_the_conversation() {
+    let llm = FakeLlm::new(vec![text("hello")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    let restored = agent.resume().unwrap();
+    agent.chat("hi").await.unwrap();
+
+    assert!(restored.is_none());
+    assert_eq!(roles(&llm.messages(0)), ["system", "user"]);
+}
+
+#[tokio::test]
+async fn resume_picks_the_most_recent_session() {
+    let sessions = TempDir::new("sessions");
+    let user = |content: &str| Message::User {
+        content: content.to_string(),
+    };
+    write_session(&sessions, "session-1700000000.json", &[user("older")]);
+    write_session(&sessions, "session-1800000000.json", &[user("newer")]);
+
+    let llm = FakeLlm::new(vec![text("ok")]);
+    let mut agent = agent(&llm, allow(), &sessions);
+    let restored = agent.resume().unwrap().unwrap();
+    agent.chat("next").await.unwrap();
+
+    assert!(restored.ends_with("session-1800000000.json"), "{restored}");
+    assert_eq!(llm.messages(0)[0].content(), "newer");
 }

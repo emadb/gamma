@@ -99,9 +99,14 @@ src/
   openai/            OpenAI-compatible client (adapter)
   tools/             Tool trait, registry and tool implementations
 tests/
-  agent.rs           Agent behavior tests with a fake LLM
+  agent.rs           Agent loop, compact and session tests with a fake LLM
   tools.rs           Tool tests on a temporary directory
+  openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
+  system_prompt.rs   AGENTS.md and skills in the system prompt
+  common/            Shared test helpers (temporary directory)
 ```
+
+Tests never touch the repo's `.gamma/` directory: sessions, `AGENTS.md` and skills are read from a temporary directory passed to `SessionStore::new` and `build_system_prompt`.
 
 ## Configuration
 

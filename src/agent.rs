@@ -1,5 +1,9 @@
 use crate::{
-    Completion, Message, SessionStore, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
+    Completion, Message, SessionStore,
+    context::Context,
+    llm::Llm,
+    message::ToolCall,
+    tools::{ToolRegistry, ToolResult},
 };
 
 pub type ApproveFn = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
@@ -30,9 +34,8 @@ impl Agent {
         system_prompt: &str,
         tools: ToolRegistry,
         context_size: u32,
+        session_store: SessionStore,
     ) -> Self {
-        // TODO: Remove unwrap
-        let session_store = SessionStore::new().unwrap();
         Self {
             context: Context::new(system_prompt, context_size),
             llm,
@@ -65,9 +68,9 @@ impl Agent {
     }
 
     pub fn resume(&mut self) -> anyhow::Result<Option<String>> {
-        let result: Option<(String, Vec<Message>)> = SessionStore::load()?;
+        let result: Option<(String, Vec<Message>)> = self.session_store.load()?;
         if let Some((file, history)) = result {
-            self.context.from_history(history);
+            self.context.restore(history);
             return Ok(Some(file));
         }
         Ok(None)

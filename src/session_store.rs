@@ -5,21 +5,21 @@ use anyhow::Context;
 
 use crate::Message;
 
-const SESSIONS_DIR: &str = ".gamma/sessions";
-
 pub struct SessionStore {
+    dir: PathBuf,
     path: PathBuf,
 }
 
 impl SessionStore {
-    pub fn new() -> anyhow::Result<Self> {
-        std::fs::create_dir_all(SESSIONS_DIR)?;
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)?
-            .as_secs();
-        let path = Path::new(SESSIONS_DIR).join(format!("session-{timestamp}.json"));
+    pub fn new(dir: &Path) -> anyhow::Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let path = dir.join(format!("session-{timestamp}.json"));
 
-        Ok(Self { path })
+        Ok(Self {
+            dir: dir.to_path_buf(),
+            path,
+        })
     }
 
     pub fn save(&self, history: &[Message]) -> anyhow::Result<()> {
@@ -28,8 +28,8 @@ impl SessionStore {
         Ok(())
     }
 
-    pub fn load() -> anyhow::Result<Option<(String, Vec<Message>)>> {
-        let Some(path) = latest_session()? else {
+    pub fn load(&self) -> anyhow::Result<Option<(String, Vec<Message>)>> {
+        let Some(path) = latest_session(&self.dir)? else {
             return Ok(None);
         };
         let content = std::fs::read_to_string(&path)?;
@@ -38,10 +38,10 @@ impl SessionStore {
     }
 }
 
-fn latest_session() -> anyhow::Result<Option<PathBuf>> {
-    let entries = match std::fs::read_dir(SESSIONS_DIR) {
+fn latest_session(dir: &Path) -> anyhow::Result<Option<PathBuf>> {
+    let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,
-        Err(e) => return Err(e).with_context(|| format!("cannot read {SESSIONS_DIR}")),
+        Err(e) => return Err(e).with_context(|| format!("cannot read {}", dir.display())),
     };
 
     let latest = entries

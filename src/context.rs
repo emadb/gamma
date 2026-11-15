@@ -85,7 +85,7 @@ impl Context {
         self.update_tokens(estimated);
     }
 
-    pub fn from_history(&mut self, history: Vec<Message>) {
+    pub fn restore(&mut self, history: Vec<Message>) {
         self.history = history;
     }
 }
