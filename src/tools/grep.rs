@@ -1,5 +1,4 @@
-
-use crate::tools::{Tool};
+use crate::tools::Tool;
 use anyhow::Context;
 use async_trait::async_trait;
 use grep::{
@@ -86,7 +85,9 @@ fn search(pattern: &str, path: &str) -> anyhow::Result<String> {
         );
 
         if count >= MAX_MATCHES {
-            results.push_str(&format!("[stopped after {MAX_MATCHES} matches: refine the pattern]\n"));
+            results.push_str(&format!(
+                "[stopped after {MAX_MATCHES} matches: refine the pattern]\n"
+            ));
             break;
         }
     }

@@ -14,7 +14,10 @@ pub struct SessionStore {
 impl SessionStore {
     pub fn new() -> Self {
         std::fs::create_dir_all(SESSIONS_DIR).unwrap();
-        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
         let path = Path::new(SESSIONS_DIR).join(format!("session-{timestamp}.json"));
 
         Self { path }
@@ -26,13 +29,19 @@ impl SessionStore {
         Ok(())
     }
 
-    pub fn load() -> anyhow::Result<Option<(String,Vec<Message>)>> {
+    pub fn load() -> anyhow::Result<Option<(String, Vec<Message>)>> {
         let Some(path) = latest_session()? else {
             return Ok(None);
         };
         let content = std::fs::read_to_string(&path)?;
         let history: Vec<Message> = serde_json::from_str(&content)?;
         Ok(Some((path.to_string_lossy().into_owned(), history)))
+    }
+}
+
+impl Default for SessionStore {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

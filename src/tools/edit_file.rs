@@ -41,7 +41,7 @@ impl Tool for Edit {
     }
 
     async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: EditArgs =serde_json::from_str(args)?;
+        let args: EditArgs = serde_json::from_str(args)?;
 
         let content: std::io::Result<String> = fs::read_to_string(&args.file);
         if let Err(err) = content {
@@ -53,13 +53,19 @@ impl Tool for Edit {
         let occurrences = content.matches(&args.old_text).count();
 
         match occurrences {
-            0 => anyhow::bail!("Error: `{}` not found in target file. Ensure exact indentation and character matching.", args.old_text),
+            0 => anyhow::bail!(
+                "Error: `{}` not found in target file. Ensure exact indentation and character matching.",
+                args.old_text
+            ),
             1 => {
                 let updated = content.replacen(&args.old_text, &args.new_text, 1);
                 fs::write(&args.file, updated)?;
                 Ok(format!("Successfully edited {}", args.file))
             }
-            n => anyhow::bail!( "Error: `old_text` matched {} times. Include additional surrounding lines to make the match unique.", n),
+            n => anyhow::bail!(
+                "Error: `old_text` matched {} times. Include additional surrounding lines to make the match unique.",
+                n
+            ),
         }
     }
 }

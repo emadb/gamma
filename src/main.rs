@@ -1,6 +1,9 @@
 use std::io::Write;
 
-use gamma::{Agent, Client, ToolCall, tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile}};
+use gamma::{
+    Agent, Client, ToolCall,
+    tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
+};
 use rustyline::error::ReadlineError;
 
 const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
@@ -9,7 +12,6 @@ const LLM_URL: &str = "http://localhost:8080/v1/";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-
     println!("Hello, I'm Gamma, how can I help you today?");
 
     let system_prompt = gamma::system_prompt::build_system_prompt(SYSTEM_PROMPT);
@@ -23,7 +25,13 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Edit::new());
 
     let llm = Box::new(Client::new(LLM_URL));
-    let mut agent = Agent::new(llm, Box::new(ask_permission), &system_prompt, tools, CONTEXT_SIZE);
+    let mut agent = Agent::new(
+        llm,
+        Box::new(ask_permission),
+        &system_prompt,
+        tools,
+        CONTEXT_SIZE,
+    );
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -31,19 +39,26 @@ async fn main() -> anyhow::Result<()> {
         let prompt = match rl.readline("> ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
-            Err(e) => {println!("Error: {e}"); break;},
+            Err(e) => {
+                println!("Error: {e}");
+                break;
+            }
         };
         let _ = rl.add_history_entry(prompt.as_str());
         println!();
 
         match prompt.trim() {
             "/quit" => break,
-            "" => break,
+            "" => continue,
             "/compact" => agent.compact().await?,
             "/resume" => {
                 let result = agent.resume()?;
-                if let Some(r) = result { println!("[Session restored: {r}]") } else { println!("[Session not found]") }
-            },
+                if let Some(r) = result {
+                    println!("[Session restored: {r}]")
+                } else {
+                    println!("[Session not found]")
+                }
+            }
             prompt => chat(&mut agent, prompt).await,
         }
     }
@@ -60,14 +75,17 @@ async fn chat(agent: &mut Agent, line: &str) {
 
 fn ask_permission(call: &ToolCall) -> bool {
     let term = console::Term::stdout();
-    print!("Proceed with the execution of {} with these arguments: {}? [y/N]", call.name, call.arguments);
+    print!(
+        "Proceed with the execution of {} with these arguments: {}? [y/N]",
+        call.name, call.arguments
+    );
     let _ = std::io::stdout().flush();
 
     match term.read_char() {
         Ok(c) => {
             let _ = term.write_line(&c.to_string());
             c == 'y'
-        },
+        }
         _ => false,
     }
 }

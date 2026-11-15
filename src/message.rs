@@ -35,10 +35,8 @@ impl Message {
     }
     pub fn tool_calls(&self) -> &[ToolCall] {
         match self {
-            Self::System { .. }
-            | Self::User { .. }
-            | Self::Tool { .. } => &[],
-            Self::Assistant { tool_calls, .. } => tool_calls
+            Self::System { .. } | Self::User { .. } | Self::Tool { .. } => &[],
+            Self::Assistant { tool_calls, .. } => tool_calls,
         }
     }
 }

@@ -1,7 +1,10 @@
 use crate::{
-    Completion, Message, SessionStore, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
+    Completion, Message, SessionStore,
+    context::Context,
+    llm::Llm,
+    message::ToolCall,
+    tools::{ToolRegistry, ToolResult},
 };
-
 
 pub type ApproveFn = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
 
@@ -21,7 +24,7 @@ pub struct Agent {
     llm: Box<dyn Llm>,
     tools: ToolRegistry,
     approve: ApproveFn,
-    session_store: SessionStore
+    session_store: SessionStore,
 }
 
 impl Agent {
@@ -37,7 +40,7 @@ impl Agent {
             llm,
             tools,
             approve,
-            session_store: SessionStore::new()
+            session_store: SessionStore::new(),
         }
     }
 
@@ -54,7 +57,9 @@ impl Agent {
 
     pub async fn compact(&mut self) -> anyhow::Result<()> {
         let mut messages = self.context.messages().to_vec();
-        messages.push(Message::User { content: SUMMARY_PROMPT.to_string() });
+        messages.push(Message::User {
+            content: SUMMARY_PROMPT.to_string(),
+        });
         let completion = self.llm.send(&messages, &[]).await?;
         self.context.reset(completion.content.as_str());
 
@@ -62,10 +67,10 @@ impl Agent {
     }
 
     pub fn resume(&mut self) -> anyhow::Result<Option<String>> {
-        let result: Option<(String,Vec<Message>)> = SessionStore::load()?;
+        let result: Option<(String, Vec<Message>)> = SessionStore::load()?;
         if let Some((file, history)) = result {
             self.context.from_history(history);
-            return Ok(Some(file))
+            return Ok(Some(file));
         }
         Ok(None)
     }
@@ -74,13 +79,18 @@ impl Agent {
         for _ in 0..MAX_ITERATIONS {
             self.context.prune_tool_outputs();
 
-            let Completion{ content, tool_calls, total_tokens } = self
+            let Completion {
+                content,
+                tool_calls,
+                total_tokens,
+            } = self
                 .llm
                 .send(self.context.messages(), &self.tools.specs())
                 .await?;
 
             self.context.update_tokens(total_tokens);
-            self.context.push_assistant(content.clone(), tool_calls.clone());
+            self.context
+                .push_assistant(content.clone(), tool_calls.clone());
 
             if tool_calls.is_empty() {
                 return Ok(content);
@@ -91,16 +101,17 @@ impl Agent {
                 self.context.push_tool(result);
             }
         }
-        Ok(format!("[stopped after {MAX_ITERATIONS} tool iterations, send a message to continue]"))
+        Ok(format!(
+            "[stopped after {MAX_ITERATIONS} tool iterations, send a message to continue]"
+        ))
     }
 
     async fn execute_tool(&self, tool_call: &ToolCall) -> ToolResult {
-
         let Some(tool) = self.tools.get(&tool_call.name) else {
             return ToolResult {
                 id: tool_call.id.clone(),
                 content: format!("Unknown tool: {}", tool_call.name),
-            }
+            };
         };
         if !(self.approve)(tool_call) {
             return ToolResult {

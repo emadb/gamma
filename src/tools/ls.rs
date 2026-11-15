@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crate::tools::Tool;
 
-const MAX_ENTRIES:usize = 500;
+const MAX_ENTRIES: usize = 500;
 
 #[derive(Deserialize, JsonSchema)]
 struct LsArgs {

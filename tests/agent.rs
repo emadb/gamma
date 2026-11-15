@@ -100,7 +100,7 @@ fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Comple
     Ok(Completion {
         content: content.to_string(),
         tool_calls,
-        total_tokens: 0
+        total_tokens: 0,
     })
 }
 

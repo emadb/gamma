@@ -4,7 +4,7 @@ use std::path::PathBuf;
 pub struct SkillSpec {
     pub name: String,
     pub description: String,
-    pub path: PathBuf
+    pub path: PathBuf,
 }
 
 pub fn load_skills(skills_directory: &str) -> Vec<SkillSpec> {
@@ -12,14 +12,16 @@ pub fn load_skills(skills_directory: &str) -> Vec<SkillSpec> {
         return Vec::new();
     };
 
-    let skills: Vec<SkillSpec>  = files.filter_map(Result::ok).map(|x| {
-        let skill_file = x.path().join("SKILL.md");
-        load_skill(skill_file)
-    }).collect();
+    let skills: Vec<SkillSpec> = files
+        .filter_map(Result::ok)
+        .map(|x| {
+            let skill_file = x.path().join("SKILL.md");
+            load_skill(skill_file)
+        })
+        .collect();
 
     skills
 }
-
 
 fn load_skill(file: PathBuf) -> SkillSpec {
     let content = std::fs::read_to_string(file.clone()).unwrap();
@@ -42,9 +44,9 @@ fn load_skill(file: PathBuf) -> SkillSpec {
         }
     }
 
-    SkillSpec{
+    SkillSpec {
         name: name.to_string(),
         description: description.to_string(),
-        path: file.clone()
+        path: file.clone(),
     }
 }

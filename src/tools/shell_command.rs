@@ -1,4 +1,4 @@
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -67,5 +67,8 @@ fn format_output(output: &std::process::Output) -> String {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
 
-    format!("{}\n\nstdout:\n{stdout}\n\nstderr:\n{stderr}", output.status)
+    format!(
+        "{}\n\nstdout:\n{stdout}\n\nstderr:\n{stderr}",
+        output.status
+    )
 }

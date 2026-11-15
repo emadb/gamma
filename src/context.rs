@@ -33,7 +33,9 @@ impl Context {
     }
 
     pub fn push_system(&mut self) {
-        self.history.push(Message::System { content: self.system_prompt.clone() });
+        self.history.push(Message::System {
+            content: self.system_prompt.clone(),
+        });
     }
 
     pub fn push_user(&mut self, prompt: &str) {
@@ -45,7 +47,7 @@ impl Context {
     pub fn push_assistant(&mut self, content: String, tool_calls: Vec<ToolCall>) {
         self.history.push(Message::Assistant {
             content,
-            tool_calls
+            tool_calls,
         });
     }
 
@@ -57,7 +59,7 @@ impl Context {
     }
 
     pub fn update_tokens(&mut self, total_tokens: u32) {
-       self.token_count = total_tokens;
+        self.token_count = total_tokens;
     }
 
     pub fn prune_tool_outputs(&mut self) {
@@ -68,7 +70,9 @@ impl Context {
 
         for msg in &mut self.history[..end] {
             if let Message::Tool { content, .. } = msg {
-                *content = String::from("[output removed to free up context: call the tool again if needed]");
+                *content = String::from(
+                    "[output removed to free up context: call the tool again if needed]",
+                );
             }
         }
     }

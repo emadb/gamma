@@ -56,7 +56,7 @@ impl Tool for ReadFile {
             .lines()
             .enumerate()
             .take(MAX_LINES)
-            .map(|(n,l)| format!("{:>5}\t{l}", n+1))
+            .map(|(n, l)| format!("{:>5}\t{l}", n + 1))
             .collect();
 
         let line_count = lines.lines().count();
