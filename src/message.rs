@@ -4,14 +4,6 @@ pub struct Completion {
     pub content: String,
     pub tool_calls: Vec<ToolCall>,
     pub total_tokens: u32,
-    // pub message: Message,
-    // pub usage: Usage,
-}
-
-pub struct Usage {
-    // pub prompt_tokens: u32,
-    // pub completion_tokens: u32,
-    pub total_tokens: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -71,7 +71,6 @@ impl Context {
                 *content = String::from("[output removed to free up context: call the tool again if needed]");
             }
         }
-
     }
 
     pub fn reset(&mut self, summary: &str) {
