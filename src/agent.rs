@@ -1,9 +1,5 @@
 use crate::{
-    Completion, Message, SessionStore,
-    context::Context,
-    llm::Llm,
-    message::ToolCall,
-    tools::{ToolRegistry, ToolResult},
+    Completion, Message, SessionStore, context::Context, llm::Llm, message::ToolCall, tools::{ToolRegistry, ToolResult},
 };
 
 pub type ApproveFn = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
@@ -35,12 +31,14 @@ impl Agent {
         tools: ToolRegistry,
         context_size: u32,
     ) -> Self {
+        // TODO: Remove unwrap
+        let session_store = SessionStore::new().unwrap();
         Self {
             context: Context::new(system_prompt, context_size),
             llm,
             tools,
             approve,
-            session_store: SessionStore::new(),
+            session_store,
         }
     }
 

@@ -53,11 +53,12 @@ async fn main() -> anyhow::Result<()> {
             "/compact" => agent.compact().await?,
             "/resume" => {
                 let result = agent.resume()?;
-                if let Some(r) = result {
-                    println!("[Session restored: {r}]")
+                let msg = if let Some(_r) = result {
+                    "[Session restored]"
                 } else {
-                    println!("[Session not found]")
-                }
+                    "[Session not found]"
+                };
+                println!("{msg}");
             }
             prompt => chat(&mut agent, prompt).await,
         }
