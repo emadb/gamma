@@ -1,8 +1,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crossterm::style::Stylize;
+use gamma::highlighter::PromptHelper;
 use gamma::{
-    Agent, Client, SessionStore, TerminalChannel, Channel,
+    Agent, Client, SessionStore, TerminalChannel,
     tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -14,7 +16,12 @@ const SESSIONS_DIR: &str = ".gamma/sessions";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    println!("Hello, I'm Gamma, how can I help you today?");
+    println!(
+        "{}",
+        "Hello, I'm Gamma, how can I help you today?".to_string()
+            .bold()
+            .magenta()
+    );
 
     let system_prompt = gamma::system_prompt::build_system_prompt(SYSTEM_PROMPT, Path::new("."));
     let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
@@ -29,9 +36,17 @@ async fn main() -> anyhow::Result<()> {
 
     let terminal = Arc::new(TerminalChannel);
     let llm = Box::new(Client::new(LLM_URL));
-    let mut agent = Agent::new(llm, terminal.clone(), &system_prompt, tools, CONTEXT_SIZE, session_store);
+    let mut agent = Agent::new(
+        llm,
+        terminal.clone(),
+        &system_prompt,
+        tools,
+        CONTEXT_SIZE,
+        session_store,
+    );
 
-    let mut rl = rustyline::DefaultEditor::new()?;
+    let mut rl = rustyline::Editor::new()?;
+    rl.set_helper(Some(PromptHelper));
 
     loop {
         let prompt = match rl.readline("Γ ") {

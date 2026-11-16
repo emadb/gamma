@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
-use gamma::{Agent, Completion, Llm, Message, SessionStore, ToolCall, Channel, UserChannel};
+use gamma::{Agent, Channel, Completion, Llm, Message, SessionStore, ToolCall, UserChannel};
 
 mod common;
 use common::TempDir;

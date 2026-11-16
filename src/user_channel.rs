@@ -1,3 +1,4 @@
+use crossterm::style::Stylize;
 use std::io::Write;
 use std::sync::Arc;
 
@@ -13,8 +14,12 @@ pub type Channel = Arc<dyn UserChannel>;
 pub struct TerminalChannel;
 
 impl TerminalChannel {
-    pub fn info(&self, msg: &str) { println!("{msg}"); }
-    pub fn error(&self, msg: &str) { eprintln!("error: {msg}"); }
+    pub fn info(&self, msg: &str) {
+        println!("{}", msg.cyan());
+    }
+    pub fn error(&self, msg: &str) {
+        eprintln!("{}", msg.red());
+    }
 }
 
 impl UserChannel for TerminalChannel {
@@ -26,8 +31,13 @@ impl UserChannel for TerminalChannel {
     fn ask_permission(&self, call: &ToolCall) -> bool {
         let term = console::Term::stdout();
         print!(
-            "Proceed with the execution of {} with these arguments: {}? [y/N]",
-            call.name, call.arguments
+            "{}",
+            format!(
+                "Proceed with the execution of {} with these arguments: {}? [y/N]",
+                call.name, call.arguments
+            )
+            .bold()
+            .yellow()
         );
         let _ = std::io::stdout().flush();
 

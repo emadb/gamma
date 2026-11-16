@@ -1,5 +1,6 @@
 mod agent;
 mod context;
+pub mod highlighter;
 mod llm;
 mod message;
 mod openai;
@@ -14,4 +15,4 @@ pub use llm::Llm;
 pub use message::{Completion, Message, ToolCall};
 pub use openai::client::Client;
 pub use session_store::SessionStore;
-pub use user_channel::{TerminalChannel, Channel, UserChannel};
+pub use user_channel::{Channel, TerminalChannel, UserChannel};
