@@ -80,7 +80,7 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn chat(agent: &mut Agent, line: &str) {
-    let result = agent.chat(line).await.map(|msg| println!("$ {}", msg));
+    let result = agent.chat(line).await.map(|msg| termimad::print_text(&msg));
     if let Err(e) = result {
         eprintln!("error: {e:#}");
     }
