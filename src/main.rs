@@ -11,14 +11,23 @@ use rustyline::error::ReadlineError;
 
 const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
 const CONTEXT_SIZE: u32 = 32000;
-const LLM_URL: &str = "http://localhost:8080/v1/";
+
+// AZURE
+const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
+const MODEL_NAME: &str = "gpt-5.6-sol";
+
+// LOCAL
+// const LLM_URL: &str = "http://localhost:8080/v1/";
+// const MODEL_NAME: &str = "gemma-4";
+
 const SESSIONS_DIR: &str = ".gamma/sessions";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!(
         "{}",
-        "Hello, I'm Gamma, how can I help you today?".to_string()
+        "Hello, I'm Gamma, how can I help you today?"
+            .to_string()
             .bold()
             .magenta()
     );
@@ -34,8 +43,10 @@ async fn main() -> anyhow::Result<()> {
     tools.register(ShellCommand::new());
     tools.register(Edit::new());
 
+    let api_key = std::env::var("API_KEY").ok();
+
     let terminal = Arc::new(TerminalChannel);
-    let llm = Box::new(Client::new(LLM_URL));
+    let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
     let mut agent = Agent::new(
         llm,
         terminal.clone(),

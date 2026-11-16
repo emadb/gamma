@@ -12,13 +12,17 @@ use crate::{
 pub struct Client {
     http_client: reqwest::Client,
     base_url: String,
+    model: String,
+    api_key: Option<String>,
 }
 
 impl Client {
-    pub fn new(base_url: &str) -> Self {
+    pub fn new(base_url: &str, model: &str, api_key: Option<String>) -> Self {
         Self {
             http_client: reqwest::Client::new(),
             base_url: base_url.to_string(),
+            api_key,
+            model: model.to_string(),
         }
     }
 }
@@ -32,22 +36,25 @@ impl crate::Llm for Client {
         on_token: &(dyn for<'a> Fn(&'a str) + Sync),
     ) -> anyhow::Result<Completion> {
         let body = ChatRequest {
-            model: String::from("openai-model"),
+            model: self.model.clone(),
             messages: messages.iter().map(to_openai).collect(),
             stream: true,
             stream_options: serde_json::json!({ "include_usage": true }),
             tools: tools_json(tools),
         };
 
-        let response = self
+        let mut request = self
             .http_client
             .post(format!("{}chat/completions", self.base_url))
-            .json(&body)
-            .send()
-            .await?;
+            .json(&body);
+
+        if let Some(key) = &self.api_key {
+            request = request.bearer_auth(key);
+        }
+        let response = request.send().await?;
 
         if !response.status().is_success() {
-            bail!("Server error.")
+            bail!("Server error: {:?}", response.text().await);
         }
 
         let mut events = response.events().await?;

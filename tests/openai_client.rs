@@ -20,7 +20,7 @@ async fn server_replying(response: ResponseTemplate) -> MockServer {
 }
 
 fn client(server: &MockServer) -> Client {
-    Client::new(&format!("{}/v1/", server.uri()))
+    Client::new(&format!("{}/v1/", server.uri()), "test-model", None)
 }
 
 /// A server-sent-events stream: one `data:` line per chunk, then `[DONE]`.
@@ -186,7 +186,7 @@ async fn server_error_status_is_an_error() {
         panic!("a 500 response must be an error");
     };
 
-    assert_eq!(error.to_string(), "Server error.");
+    assert_eq!(error.to_string(), "Server error: Ok(\"\")");
 }
 
 #[tokio::test]
