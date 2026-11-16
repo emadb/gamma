@@ -4,9 +4,8 @@ use crate::{
     llm::Llm,
     message::ToolCall,
     tools::{ToolRegistry, ToolResult},
+    user_channel::Channel,
 };
-
-pub type ApproveFn = Box<dyn Fn(&ToolCall) -> bool + Send + Sync>;
 
 const MAX_ITERATIONS: u8 = 10;
 const SUMMARY_PROMPT: &str = "\
@@ -23,14 +22,14 @@ pub struct Agent {
     context: Context,
     llm: Box<dyn Llm>,
     tools: ToolRegistry,
-    approve: ApproveFn,
+    user_channel: Channel,
     session_store: SessionStore,
 }
 
 impl Agent {
     pub fn new(
         llm: Box<dyn Llm>,
-        approve: ApproveFn,
+        user_channel: Channel,
         system_prompt: &str,
         tools: ToolRegistry,
         context_size: u32,
@@ -40,7 +39,7 @@ impl Agent {
             context: Context::new(system_prompt, context_size),
             llm,
             tools,
-            approve,
+            user_channel,
             session_store,
         }
     }
@@ -61,7 +60,7 @@ impl Agent {
         messages.push(Message::User {
             content: SUMMARY_PROMPT.to_string(),
         });
-        let completion = self.llm.send(&messages, &[]).await?;
+        let completion = self.llm.send(&messages, &[], &|_| {}).await?;
         self.context.reset(completion.content.as_str());
 
         Ok(())
@@ -86,7 +85,9 @@ impl Agent {
                 total_tokens,
             } = self
                 .llm
-                .send(self.context.messages(), &self.tools.specs())
+                .send(self.context.messages(), &self.tools.specs(), &|t| {
+                    self.user_channel.print_token(t)
+                })
                 .await?;
 
             self.context.update_tokens(total_tokens);
@@ -114,7 +115,7 @@ impl Agent {
                 content: format!("Unknown tool: {}", tool_call.name),
             };
         };
-        if !(self.approve)(tool_call) {
+        if !self.user_channel.ask_permission(tool_call) {
             return ToolResult {
                 id: tool_call.id.clone(),
                 content: String::from("User has blocked the execution"),

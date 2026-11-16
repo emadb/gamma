@@ -1,8 +1,8 @@
-use std::io::Write;
 use std::path::Path;
+use std::sync::Arc;
 
 use gamma::{
-    Agent, Client, SessionStore, ToolCall,
+    Agent, Client, SessionStore, TerminalChannel, Channel,
     tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -27,15 +27,9 @@ async fn main() -> anyhow::Result<()> {
     tools.register(ShellCommand::new());
     tools.register(Edit::new());
 
-    let llm = Box::new(Client::new(LLM_URL, Box::new(print_token)));
-    let mut agent = Agent::new(
-        llm,
-        Box::new(ask_permission),
-        &system_prompt,
-        tools,
-        CONTEXT_SIZE,
-        session_store,
-    );
+    let terminal = Arc::new(TerminalChannel);
+    let llm = Box::new(Client::new(LLM_URL));
+    let mut agent = Agent::new(llm, terminal.clone(), &system_prompt, tools, CONTEXT_SIZE, session_store);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -44,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
             Err(e) => {
-                println!("Error: {e}");
+                terminal.error(&format!("Error: {e}"));
                 break;
             }
         };
@@ -62,41 +56,17 @@ async fn main() -> anyhow::Result<()> {
                 } else {
                     "[Session not found]"
                 };
-                println!("{msg}");
+                terminal.info(msg);
             }
-            prompt => chat(&mut agent, prompt).await,
+            prompt => chat(&mut agent, prompt, &terminal).await,
         }
     }
-
     Ok(())
 }
 
-async fn chat(agent: &mut Agent, line: &str) {
-    // The reply is already on the screen: print_token writes each token when it arrives.
+async fn chat(agent: &mut Agent, line: &str, terminal: &Arc<TerminalChannel>) {
     match agent.chat(line).await {
-        Ok(_) => println!(),
-        Err(e) => eprintln!("error: {e:#}"),
-    }
-}
-
-fn print_token(token: &str) {
-    print!("{token}");
-    let _ = std::io::stdout().flush();
-}
-
-fn ask_permission(call: &ToolCall) -> bool {
-    let term = console::Term::stdout();
-    print!(
-        "Proceed with the execution of {} with these arguments: {}? [y/N]",
-        call.name, call.arguments
-    );
-    let _ = std::io::stdout().flush();
-
-    match term.read_char() {
-        Ok(c) => {
-            let _ = term.write_line(&c.to_string());
-            c == 'y'
-        }
-        _ => false,
+        Ok(_) => terminal.info(""),
+        Err(e) => terminal.error(&format!("error: {e:#}")),
     }
 }

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
-use gamma::{Agent, ApproveFn, Completion, Llm, Message, SessionStore, ToolCall};
+use gamma::{Agent, Completion, Llm, Message, SessionStore, ToolCall, Channel, UserChannel};
 
 mod common;
 use common::TempDir;
@@ -49,17 +49,60 @@ impl FakeLlm {
 
 #[async_trait(?Send)]
 impl Llm for FakeLlm {
-    async fn send(&self, messages: &[Message], tools: &[ToolSpec]) -> anyhow::Result<Completion> {
+    async fn send(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+        on_token: &(dyn for<'a> Fn(&'a str) + Sync),
+    ) -> anyhow::Result<Completion> {
         self.requests.lock().unwrap().push(Request {
             messages: messages.to_vec(),
             tools: tools.iter().map(|t| t.name.clone()).collect(),
         });
 
-        self.replies
+        let reply = self
+            .replies
             .lock()
             .unwrap()
             .pop_front()
-            .expect("the fake LLM has no more replies")
+            .expect("the fake LLM has no more replies");
+
+        // The whole content arrives as a single streamed token.
+        if let Ok(completion) = &reply {
+            on_token(&completion.content);
+        }
+        reply
+    }
+}
+
+/// Answers every permission request with `approve` and records what it receives.
+struct FakeUi {
+    approve: bool,
+    seen: Mutex<Vec<(String, String)>>,
+    printed: Mutex<String>,
+}
+
+impl FakeUi {
+    fn new(approve: bool) -> Arc<Self> {
+        Arc::new(Self {
+            approve,
+            seen: Mutex::default(),
+            printed: Mutex::default(),
+        })
+    }
+}
+
+impl UserChannel for FakeUi {
+    fn print_token(&self, token: &str) {
+        self.printed.lock().unwrap().push_str(token);
+    }
+
+    fn ask_permission(&self, call: &ToolCall) -> bool {
+        self.seen
+            .lock()
+            .unwrap()
+            .push((call.name.clone(), call.arguments.clone()));
+        self.approve
     }
 }
 
@@ -141,14 +184,14 @@ fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Comple
     })
 }
 
-fn agent(llm: &FakeLlm, approve: ApproveFn, sessions: &TempDir) -> Agent {
+fn agent(llm: &FakeLlm, ui: Channel, sessions: &TempDir) -> Agent {
     let mut tools = ToolRegistry::new();
     tools.register(Echo);
     tools.register(Fail);
 
     Agent::new(
         Box::new(llm.clone()),
-        approve,
+        ui,
         SYSTEM_PROMPT,
         tools,
         CONTEXT_SIZE,
@@ -156,12 +199,12 @@ fn agent(llm: &FakeLlm, approve: ApproveFn, sessions: &TempDir) -> Agent {
     )
 }
 
-fn allow() -> ApproveFn {
-    Box::new(|_| true)
+fn allow() -> Channel {
+    FakeUi::new(true)
 }
 
-fn deny() -> ApproveFn {
-    Box::new(|_| false)
+fn deny() -> Channel {
+    FakeUi::new(false)
 }
 
 /// The tool outputs in a request, as (tool_call_id, content).
@@ -228,24 +271,16 @@ async fn approved_tool_output_reaches_the_model() {
 
 #[tokio::test]
 async fn approval_receives_the_tool_call() {
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let recorder = Arc::clone(&seen);
-    let approve: ApproveFn = Box::new(move |call| {
-        recorder
-            .lock()
-            .unwrap()
-            .push((call.name.clone(), call.arguments.clone()));
-        true
-    });
+    let ui = FakeUi::new(true);
 
     let llm = FakeLlm::new(vec![tool_call("call-1", "echo", "{}"), text("done")]);
     let sessions = TempDir::new("sessions");
-    let mut agent = agent(&llm, approve, &sessions);
+    let mut agent = agent(&llm, ui.clone(), &sessions);
 
     agent.chat("run echo").await.unwrap();
 
     assert_eq!(
-        *seen.lock().unwrap(),
+        *ui.seen.lock().unwrap(),
         [("echo".to_string(), "{}".to_string())]
     );
 }
@@ -351,6 +386,19 @@ async fn compact_replaces_the_history_with_the_summary() {
     assert_eq!(messages[0].content(), SYSTEM_PROMPT);
     assert_eq!(messages[1].content(), "the summary");
     assert_eq!(messages[2].content(), "next");
+}
+
+#[tokio::test]
+async fn reply_is_printed_but_the_summary_is_not() {
+    let ui = FakeUi::new(true);
+    let llm = FakeLlm::new(vec![text("hello"), text("the summary")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, ui.clone(), &sessions);
+
+    agent.chat("hi").await.unwrap();
+    agent.compact().await.unwrap();
+
+    assert_eq!(*ui.printed.lock().unwrap(), "hello");
 }
 
 #[tokio::test]

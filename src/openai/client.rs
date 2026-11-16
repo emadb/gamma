@@ -9,27 +9,28 @@ use crate::{
     tools::ToolSpec,
 };
 
-pub type TokenFn = Box<dyn Fn(&str) + Send + Sync>;
-
 pub struct Client {
     http_client: reqwest::Client,
     base_url: String,
-    on_token: TokenFn,
 }
 
 impl Client {
-    pub fn new(base_url: &str, on_token: TokenFn) -> Self {
+    pub fn new(base_url: &str) -> Self {
         Self {
             http_client: reqwest::Client::new(),
             base_url: base_url.to_string(),
-            on_token,
         }
     }
 }
 
 #[async_trait(?Send)]
 impl crate::Llm for Client {
-    async fn send(&self, messages: &[Message], tools: &[ToolSpec]) -> anyhow::Result<Completion> {
+    async fn send(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+        on_token: &(dyn for<'a> Fn(&'a str) + Sync),
+    ) -> anyhow::Result<Completion> {
         let body = ChatRequest {
             model: String::from("openai-model"),
             messages: messages.iter().map(to_openai).collect(),
@@ -71,7 +72,7 @@ impl crate::Llm for Client {
 
             for choice in chunk.choices {
                 if let Some(token) = choice.delta.content {
-                    (self.on_token)(&token);
+                    on_token(token.as_str());
                     completion.content.push_str(&token);
                 }
 
