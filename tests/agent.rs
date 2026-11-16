@@ -6,7 +6,11 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use gamma::tools::{Tool, ToolRegistry, ToolSpec};
+<<<<<<< HEAD
 use gamma::{Agent, ApproveFn, Completion, Llm, Message, SessionStore, ToolCall};
+=======
+use gamma::{Agent, Channel, Completion, Llm, Message, SessionStore, ToolCall, UserChannel};
+>>>>>>> 3920a6b (colors)
 
 mod common;
 use common::TempDir;
