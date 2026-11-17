@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 
-use crate::Message;
+use crate::message::Message;
 
 pub struct SessionStore {
     dir: PathBuf,

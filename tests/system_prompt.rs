@@ -1,6 +1,6 @@
 use std::fs;
 
-use gamma::system_prompt::build_system_prompt;
+use gamma::build_system_prompt;
 
 mod common;
 use common::TempDir;

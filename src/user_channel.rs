@@ -1,8 +1,9 @@
-use crossterm::style::Stylize;
 use std::io::Write;
 use std::sync::Arc;
 
-use crate::ToolCall;
+use crossterm::style::Stylize;
+
+use crate::message::ToolCall;
 
 pub trait UserChannel: Send + Sync {
     fn print_token(&self, token: &str);

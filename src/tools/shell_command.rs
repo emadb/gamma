@@ -1,9 +1,10 @@
+use std::process::Stdio;
+use std::time::Duration;
+
 use anyhow::{Context, bail};
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::process::Stdio;
-use std::time::Duration;
 
 use crate::tools::TypedTool;
 
@@ -29,7 +30,7 @@ impl Default for ShellCommand {
 #[async_trait]
 impl TypedTool for ShellCommand {
     const NAME: &'static str = "shell_command";
-    const DESCRIPTION: &'static str =  "Execute a shell command with specified arguments";
+    const DESCRIPTION: &'static str = "Execute a shell command with specified arguments";
     type Args = ShellCommandArgs;
 
     async fn run(&self, args: ShellCommandArgs) -> anyhow::Result<String> {

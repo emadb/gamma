@@ -1,11 +1,8 @@
-use async_trait::async_trait;
-
-mod registry;
-
 mod edit_file;
 mod grep;
 mod ls;
 mod read_file;
+mod registry;
 mod shell_command;
 mod write_file;
 
@@ -13,12 +10,13 @@ pub use edit_file::Edit;
 pub use grep::Grep;
 pub use ls::Ls;
 pub use read_file::ReadFile;
-pub use registry::ToolRegistry;
-pub use registry::ToolSpec;
-use schemars::JsonSchema;
-use serde::de::DeserializeOwned;
+pub use registry::{ToolRegistry, ToolSpec};
 pub use shell_command::ShellCommand;
 pub use write_file::WriteFile;
+
+use async_trait::async_trait;
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 
 #[async_trait]
 pub trait TypedTool: Send + Sync {
@@ -31,9 +29,15 @@ pub trait TypedTool: Send + Sync {
 
 #[async_trait]
 impl<T: TypedTool> Tool for T {
-    fn name(&self) -> &'static str { T::NAME }
-    fn description(&self) -> &'static str { T::DESCRIPTION }
-    fn schema(&self) -> serde_json::Value { schemars::schema_for!(T::Args).to_value() }
+    fn name(&self) -> &'static str {
+        T::NAME
+    }
+    fn description(&self) -> &'static str {
+        T::DESCRIPTION
+    }
+    fn schema(&self) -> serde_json::Value {
+        schemars::schema_for!(T::Args).to_value()
+    }
 
     async fn execute(&self, args: &str) -> anyhow::Result<String> {
         self.run(serde_json::from_str(args)?).await

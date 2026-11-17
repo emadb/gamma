@@ -1,9 +1,9 @@
-use serde::{Deserialize, Serialize};
-
 pub mod client;
 mod openai_tool;
 
 pub use openai_tool::OpenaiToolCall;
+
+use serde::{Deserialize, Serialize};
 
 // REQUEST
 #[derive(Debug, Serialize)]

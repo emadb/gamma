@@ -1,4 +1,3 @@
-use crate::tools::{TypedTool};
 use anyhow::Context;
 use async_trait::async_trait;
 use grep::{
@@ -8,6 +7,8 @@ use grep::{
 use ignore::WalkBuilder;
 use schemars::JsonSchema;
 use serde::Deserialize;
+
+use crate::tools::TypedTool;
 
 const MAX_MATCHES: usize = 200;
 

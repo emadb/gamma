@@ -1,8 +1,9 @@
+use std::fs;
+use std::path::PathBuf;
+
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::fs;
-use std::path::PathBuf;
 
 use crate::tools::TypedTool;
 
@@ -26,7 +27,7 @@ impl Ls {
 #[async_trait]
 impl TypedTool for Ls {
     const NAME: &'static str = "list_files";
-    const DESCRIPTION: &'static str =  "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries.";
+    const DESCRIPTION: &'static str = "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries.";
     type Args = LsArgs;
 
     async fn run(&self, args: LsArgs) -> anyhow::Result<String> {

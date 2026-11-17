@@ -1,5 +1,6 @@
-use crate::message::ToolCall;
 use serde::{Deserialize, Serialize};
+
+use crate::message::ToolCall;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenaiToolCall {

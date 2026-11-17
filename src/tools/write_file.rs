@@ -1,9 +1,10 @@
+use std::fs;
+use std::path::PathBuf;
+
 use anyhow::Context;
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::fs;
-use std::path::PathBuf;
 
 use crate::tools::TypedTool;
 
@@ -26,7 +27,7 @@ impl WriteFile {
 #[async_trait]
 impl TypedTool for WriteFile {
     const NAME: &'static str = "write_file";
-    const DESCRIPTION: &'static str =  "Write content to a new file or an existing file. The content will be completely write inside the file. Any existing content will be overwritten.";
+    const DESCRIPTION: &'static str = "Write content to a new file or an existing file. The content will be completely write inside the file. Any existing content will be overwritten.";
     type Args = WriteFileArgs;
 
     async fn run(&self, args: WriteFileArgs) -> anyhow::Result<String> {

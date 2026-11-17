@@ -2,9 +2,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crossterm::style::Stylize;
-use gamma::highlighter::PromptHelper;
 use gamma::{
-    Agent, Client, SessionStore, TerminalChannel,
+    Agent, Client, PromptHelper, SessionStore, TerminalChannel, build_system_prompt,
     tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -32,7 +31,7 @@ async fn main() -> anyhow::Result<()> {
             .magenta()
     );
 
-    let system_prompt = gamma::system_prompt::build_system_prompt(SYSTEM_PROMPT, Path::new("."));
+    let system_prompt = build_system_prompt(SYSTEM_PROMPT, Path::new("."));
     let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
 
     let mut tools = ToolRegistry::new();

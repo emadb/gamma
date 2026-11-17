@@ -4,6 +4,7 @@ use reqwest_sse::EventSource;
 use tokio_stream::StreamExt;
 
 use crate::{
+    llm::Llm,
     message::{Completion, Message, ToolCall},
     openai::{ChatRequest, Chunk, OpenAiMessage, ToolCallDelta, openai_tool::OpenaiToolCall},
     tools::ToolSpec,
@@ -28,7 +29,7 @@ impl Client {
 }
 
 #[async_trait(?Send)]
-impl crate::Llm for Client {
+impl Llm for Client {
     async fn send(
         &self,
         messages: &[Message],

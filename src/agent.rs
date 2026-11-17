@@ -1,8 +1,8 @@
 use crate::{
-    Completion, Message, SessionStore,
     context::Context,
     llm::Llm,
-    message::ToolCall,
+    message::{Completion, Message, ToolCall},
+    session_store::SessionStore,
     tools::{ToolRegistry, ToolResult},
     user_channel::Channel,
 };

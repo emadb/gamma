@@ -1,9 +1,11 @@
-use crate::tools::TypedTool;
+use std::fs;
+use std::path::PathBuf;
+
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::fs;
-use std::path::PathBuf;
+
+use crate::tools::TypedTool;
 
 const MAX_LINES: usize = 2000;
 
@@ -26,7 +28,8 @@ impl ReadFile {
 #[async_trait]
 impl TypedTool for ReadFile {
     const NAME: &'static str = "read_file";
-    const DESCRIPTION: &'static str = "Read the content of a file. Output is list of numbered lines capped to 2000.";
+    const DESCRIPTION: &'static str =
+        "Read the content of a file. Output is list of numbered lines capped to 2000.";
     type Args = ReadFileArgs;
 
     async fn run(&self, args: ReadFileArgs) -> anyhow::Result<String> {

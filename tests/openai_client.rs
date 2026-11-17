@@ -1,6 +1,6 @@
-use gamma::tools::ToolSpec;
 use std::sync::Mutex;
 
+use gamma::tools::ToolSpec;
 use gamma::{Client, Completion, Llm, Message, ToolCall};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};

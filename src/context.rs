@@ -1,4 +1,7 @@
-use crate::{ToolCall, message::Message, tools::ToolResult};
+use crate::{
+    message::{Message, ToolCall},
+    tools::ToolResult,
+};
 
 const RECENTS_TO_KEEP: usize = 10;
 pub struct Context {
