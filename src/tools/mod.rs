@@ -15,8 +15,30 @@ pub use ls::Ls;
 pub use read_file::ReadFile;
 pub use registry::ToolRegistry;
 pub use registry::ToolSpec;
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 pub use shell_command::ShellCommand;
 pub use write_file::WriteFile;
+
+#[async_trait]
+pub trait TypedTool: Send + Sync {
+    const NAME: &'static str;
+    const DESCRIPTION: &'static str;
+    type Args: DeserializeOwned + JsonSchema + Send;
+
+    async fn run(&self, args: Self::Args) -> anyhow::Result<String>;
+}
+
+#[async_trait]
+impl<T: TypedTool> Tool for T {
+    fn name(&self) -> &'static str { T::NAME }
+    fn description(&self) -> &'static str { T::DESCRIPTION }
+    fn schema(&self) -> serde_json::Value { schemars::schema_for!(T::Args).to_value() }
+
+    async fn execute(&self, args: &str) -> anyhow::Result<String> {
+        self.run(serde_json::from_str(args)?).await
+    }
+}
 
 #[async_trait]
 pub trait Tool: Send + Sync {

@@ -1,4 +1,4 @@
-use crate::tools::Tool;
+use crate::tools::TypedTool;
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 const MAX_LINES: usize = 2000;
 
 #[derive(Deserialize, JsonSchema)]
-struct ReadFileArgs {
+pub struct ReadFileArgs {
     #[serde()]
     file_name: String,
 }
@@ -24,22 +24,12 @@ impl ReadFile {
 }
 
 #[async_trait]
-impl Tool for ReadFile {
-    fn name(&self) -> &'static str {
-        "read_file"
-    }
+impl TypedTool for ReadFile {
+    const NAME: &'static str = "read_file";
+    const DESCRIPTION: &'static str = "Read the content of a file. Output is list of numbered lines capped to 2000.";
+    type Args = ReadFileArgs;
 
-    fn description(&self) -> &'static str {
-        "Read the content of a file. Output is list of numbered lines capped to 2000."
-    }
-
-    fn schema(&self) -> serde_json::Value {
-        schemars::schema_for!(ReadFileArgs).to_value()
-    }
-
-    async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: ReadFileArgs = serde_json::from_str(args)?;
-
+    async fn run(&self, args: ReadFileArgs) -> anyhow::Result<String> {
         let file_name = self.dir.join(&args.file_name);
         if file_name.is_dir() {
             anyhow::bail!("'{}' is a directory", file_name.display())

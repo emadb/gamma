@@ -3,10 +3,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use std::fs;
 
-use crate::tools::Tool;
+use crate::tools::TypedTool;
 
 #[derive(Deserialize, JsonSchema)]
-struct EditArgs {
+pub struct EditArgs {
     file: String,
     old_text: String,
     new_text: String,
@@ -27,22 +27,12 @@ impl Default for Edit {
 }
 
 #[async_trait]
-impl Tool for Edit {
-    fn name(&self) -> &'static str {
-        "edit_files"
-    }
+impl TypedTool for Edit {
+    const NAME: &'static str = "edit_files";
+    const DESCRIPTION: &'static str = "Replaces an exact snippet of text in a file with a new snippet. `old_text` must be unique in the file.";
+    type Args = EditArgs;
 
-    fn description(&self) -> &'static str {
-        "Replaces an exact snippet of text in a file with a new snippet. `old_text` must be unique in the file."
-    }
-
-    fn schema(&self) -> serde_json::Value {
-        schemars::schema_for!(EditArgs).to_value()
-    }
-
-    async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: EditArgs = serde_json::from_str(args)?;
-
+    async fn run(&self, args: EditArgs) -> anyhow::Result<String> {
         let content: std::io::Result<String> = fs::read_to_string(&args.file);
         if let Err(err) = content {
             anyhow::bail!("Error while reading file {}: {}", args.file, err);

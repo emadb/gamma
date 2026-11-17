@@ -4,12 +4,12 @@ use serde::Deserialize;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::tools::Tool;
+use crate::tools::TypedTool;
 
 const MAX_ENTRIES: usize = 500;
 
 #[derive(Deserialize, JsonSchema)]
-struct LsArgs {
+pub struct LsArgs {
     path: String,
 }
 
@@ -24,21 +24,12 @@ impl Ls {
 }
 
 #[async_trait]
-impl Tool for Ls {
-    fn name(&self) -> &'static str {
-        "list_files"
-    }
+impl TypedTool for Ls {
+    const NAME: &'static str = "list_files";
+    const DESCRIPTION: &'static str =  "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries.";
+    type Args = LsArgs;
 
-    fn description(&self) -> &'static str {
-        "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries."
-    }
-
-    fn schema(&self) -> serde_json::Value {
-        schemars::schema_for!(LsArgs).to_value()
-    }
-
-    async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: LsArgs = serde_json::from_str(args)?;
+    async fn run(&self, args: LsArgs) -> anyhow::Result<String> {
         let target = self.root.join(&args.path);
         let entries: Vec<PathBuf> = fs::read_dir(&target)?
             .filter_map(Result::ok)

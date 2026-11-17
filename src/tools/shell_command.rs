@@ -5,10 +5,10 @@ use serde::Deserialize;
 use std::process::Stdio;
 use std::time::Duration;
 
-use crate::tools::Tool;
+use crate::tools::TypedTool;
 
 #[derive(Deserialize, JsonSchema)]
-struct ShellCommandArgs {
+pub struct ShellCommandArgs {
     command: String,
 }
 
@@ -27,22 +27,12 @@ impl Default for ShellCommand {
 }
 
 #[async_trait]
-impl Tool for ShellCommand {
-    fn name(&self) -> &'static str {
-        "shell_command"
-    }
+impl TypedTool for ShellCommand {
+    const NAME: &'static str = "shell_command";
+    const DESCRIPTION: &'static str =  "Execute a shell command with specified arguments";
+    type Args = ShellCommandArgs;
 
-    fn description(&self) -> &'static str {
-        "Execute a shell command with specified arguments"
-    }
-
-    fn schema(&self) -> serde_json::Value {
-        schemars::schema_for!(ShellCommandArgs).to_value()
-    }
-
-    async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: ShellCommandArgs = serde_json::from_str(args)?;
-
+    async fn run(&self, args: ShellCommandArgs) -> anyhow::Result<String> {
         let child = tokio::process::Command::new("sh")
             .arg("-c")
             .arg(args.command)

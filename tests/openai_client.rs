@@ -1,5 +1,3 @@
-//! End-to-end tests of the OpenAI-compatible client against a fake HTTP server.
-
 use gamma::tools::ToolSpec;
 use std::sync::Mutex;
 
@@ -23,7 +21,6 @@ fn client(server: &MockServer) -> Client {
     Client::new(&format!("{}/v1/", server.uri()), "test-model", None)
 }
 
-/// A server-sent-events stream: one `data:` line per chunk, then `[DONE]`.
 fn sse(chunks: &[Value]) -> ResponseTemplate {
     let mut body: String = chunks.iter().map(|c| format!("data: {c}\n\n")).collect();
     body.push_str("data: [DONE]\n\n");
@@ -31,7 +28,6 @@ fn sse(chunks: &[Value]) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_raw(body, "text/event-stream")
 }
 
-/// Streams the message as a single delta, followed by the usage chunk.
 fn reply(message: &Value) -> ResponseTemplate {
     sse(&[
         json!({ "choices": [{ "index": 0, "delta": message }] }),
@@ -49,7 +45,6 @@ async fn send(server: &MockServer, messages: &[Message]) -> anyhow::Result<Compl
     client(server).send(messages, &[], &|_| {}).await
 }
 
-/// The JSON body of the only request the server received.
 async fn request_body(server: &MockServer) -> Value {
     let requests = server.received_requests().await.unwrap();
     assert_eq!(requests.len(), 1);

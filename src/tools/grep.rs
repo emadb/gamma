@@ -1,4 +1,4 @@
-use crate::tools::Tool;
+use crate::tools::{TypedTool};
 use anyhow::Context;
 use async_trait::async_trait;
 use grep::{
@@ -12,7 +12,7 @@ use serde::Deserialize;
 const MAX_MATCHES: usize = 200;
 
 #[derive(Deserialize, JsonSchema)]
-struct GrepArgs {
+pub struct GrepArgs {
     #[serde()]
     pattern: String,
     path: Option<String>,
@@ -33,21 +33,12 @@ impl Default for Grep {
 }
 
 #[async_trait]
-impl Tool for Grep {
-    fn name(&self) -> &'static str {
-        "grep"
-    }
+impl TypedTool for Grep {
+    const NAME: &'static str = "grep";
+    const DESCRIPTION: &'static str = "Search for a specific string or regular expression within files. Use this tool to find where a variable, function, or class is defined or used across the codebase. You can provide a directory path to narrow down the search. If no path is provided, it searches the entire project.";
+    type Args = GrepArgs;
 
-    fn description(&self) -> &'static str {
-        "Search for a specific string or regular expression within files. Use this tool to find where a variable, function, or class is defined or used across the codebase. You can provide a directory path to narrow down the search. If no path is provided, it searches the entire project."
-    }
-
-    fn schema(&self) -> serde_json::Value {
-        schemars::schema_for!(GrepArgs).to_value()
-    }
-
-    async fn execute(&self, args: &str) -> anyhow::Result<String> {
-        let args: GrepArgs = serde_json::from_str(args)?;
+    async fn run(&self, args: GrepArgs) -> anyhow::Result<String> {
         let path = args.path.as_deref().unwrap_or(".");
         search(&args.pattern, path)
     }

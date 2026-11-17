@@ -1,5 +1,3 @@
-//! End-to-end tests of the system prompt built from AGENTS.md and the skills.
-
 use std::fs;
 
 use gamma::system_prompt::build_system_prompt;

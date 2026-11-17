@@ -1,6 +1,3 @@
-//! End-to-end tests of the agent loop with a fake LLM.
-//! The tests observe the agent through the requests that the model receives.
-
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +16,6 @@ struct Request {
     tools: Vec<String>,
 }
 
-/// Returns the prepared replies in order and records each request.
 #[derive(Clone, Default)]
 struct FakeLlm {
     replies: Arc<Mutex<VecDeque<anyhow::Result<Completion>>>>,
@@ -67,7 +63,6 @@ impl Llm for FakeLlm {
             .pop_front()
             .expect("the fake LLM has no more replies");
 
-        // The whole content arrives as a single streamed token.
         if let Ok(completion) = &reply {
             on_token(&completion.content);
         }
@@ -75,7 +70,6 @@ impl Llm for FakeLlm {
     }
 }
 
-/// Answers every permission request with `approve` and records what it receives.
 struct FakeUi {
     approve: bool,
     seen: Mutex<Vec<(String, String)>>,
@@ -106,7 +100,6 @@ impl UserChannel for FakeUi {
     }
 }
 
-/// Returns its arguments as output.
 struct Echo;
 
 #[async_trait]
@@ -128,7 +121,6 @@ impl Tool for Echo {
     }
 }
 
-/// Always fails.
 struct Fail;
 
 #[async_trait]
@@ -207,7 +199,6 @@ fn deny() -> Channel {
     FakeUi::new(false)
 }
 
-/// The tool outputs in a request, as (tool_call_id, content).
 fn tool_outputs(messages: &[Message]) -> Vec<(String, String)> {
     messages
         .iter()
@@ -337,7 +328,6 @@ async fn iteration_limit_keeps_the_work_in_the_history() {
     let reply = agent.chat("continue").await.unwrap();
     assert_eq!(reply, "continued");
 
-    // system + user + 10 * (assistant + tool) + user
     let messages = llm.messages(10);
     assert_eq!(messages.len(), 23);
     assert_eq!(tool_outputs(&messages).len(), 10);
@@ -372,7 +362,6 @@ async fn compact_replaces_the_history_with_the_summary() {
     agent.chat("hi").await.unwrap();
     agent.compact().await.unwrap();
 
-    // The summary request has the full history and no tools.
     assert!(llm.tools(1).is_empty());
     assert_eq!(
         roles(&llm.messages(1)),
@@ -463,7 +452,6 @@ async fn tool_error_is_sent_to_the_model() {
 async fn old_tool_outputs_are_pruned_above_80_percent_of_the_context() {
     const PRUNED: &str = "[output removed to free up context: call the tool again if needed]";
 
-    // Six tool calls; the sixth reply reports 30000 tokens, above 80% of 32000.
     let mut replies: Vec<_> = (0..5)
         .map(|i| tool_call(&format!("call-{i}"), "echo", "{}"))
         .collect();
@@ -476,12 +464,9 @@ async fn old_tool_outputs_are_pruned_above_80_percent_of_the_context() {
 
     agent.chat("go").await.unwrap();
 
-    // Below the threshold nothing is pruned.
     let before = tool_outputs(&llm.messages(5));
     assert!(before.iter().all(|(_, content)| content != PRUNED));
 
-    // system + user + 6 * (assistant + tool): only the outputs before the
-    // last 10 messages are pruned.
     let after = tool_outputs(&llm.messages(6));
     let contents: Vec<&str> = after.iter().map(|(_, c)| c.as_str()).collect();
     assert_eq!(
@@ -492,7 +477,6 @@ async fn old_tool_outputs_are_pruned_above_80_percent_of_the_context() {
     );
 }
 
-/// The session files in a directory, sorted by name.
 fn session_files(dir: &TempDir) -> Vec<std::path::PathBuf> {
     let mut files: Vec<_> = std::fs::read_dir(dir.path())
         .unwrap()

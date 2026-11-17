@@ -1,5 +1,3 @@
-//! End-to-end tests of the file tools on a temporary directory.
-
 use std::fs;
 
 use gamma::tools::{Edit, Grep, Ls, ReadFile, ShellCommand, Tool, WriteFile};
