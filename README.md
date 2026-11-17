@@ -1,9 +1,11 @@
 # Gamma
 
-Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, or OpenAI's official API) and uses a set of tools to read, search and edit your codebase and to run shell commands.
+Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI) and uses a set of tools to read, search and edit your codebase and to run shell commands.
 
 ## Features
 
+- **Streaming**: the model's answer is printed token by token as it arrives (server-sent events).
+- **Colored terminal UI**: the `Γ` prompt, user input, info, errors and approval requests use distinct colors.
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
 - **Shell execution**: run shell commands, with a 60-second timeout.
@@ -24,14 +26,17 @@ Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible A
 - **HTTP**: Reqwest
 - **Serialization**: Serde / Schemars
 - **Search**: `grep` and `ignore` crates (the ripgrep libraries)
-- **CLI**: Rustyline (line editing and history), Console
+- **Streaming**: `reqwest-sse`, `tokio-stream`
+- **CLI**: Rustyline (line editing and history), Console, Crossterm (colors)
+- **Tests**: Wiremock (fake HTTP server)
 
 ## Getting Started
 
 ### Prerequisites
 
 - Rust and Cargo installed ([rustup.rs](https://rustup.rs/))
-- An OpenAI-compatible API server listening at `http://localhost:8080/v1/`
+- An OpenAI-compatible API endpoint: a local server (for example `http://localhost:8080/v1/`) or a hosted one such as Azure OpenAI
+- For a hosted provider, an API key in the `API_KEY` environment variable
 
 ### Installation
 
@@ -46,6 +51,13 @@ cargo build --release
 Start your API server, then run the agent from the directory of the project you want to work on:
 
 ```bash
+cargo run
+```
+
+For a provider that requires authentication, export the key first; it is sent as a `Bearer` token:
+
+```bash
+export API_KEY=<your-key>
 cargo run
 ```
 
@@ -89,14 +101,17 @@ At startup Gamma lists every skill's name, description and path in the system pr
 
 ```
 src/
-  main.rs            CLI loop, commands and tool approval prompt
+  main.rs            CLI loop and commands
+  user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
+                     streamed tokens, tool approval prompt, info and error messages
+  highlighter.rs     Rustyline helper that colors the prompt and the input line
   agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
   session_store.rs   Session persistence in .gamma/sessions/
   system_prompt.rs   System prompt built from AGENTS.md and skills
   skills.rs          SKILL.md discovery and parsing
   llm.rs             `Llm` trait (port to the model provider)
-  openai/            OpenAI-compatible client (adapter)
+  openai/            OpenAI-compatible streaming client (adapter)
   tools/             Tool trait, registry and tool implementations
 tests/
   agent.rs           Agent loop, compact and session tests with a fake LLM
@@ -112,11 +127,19 @@ Tests never touch the repo's `.gamma/` directory: sessions, `AGENTS.md` and skil
 
 The settings are constants in `src/main.rs`:
 
-| Constant        | Default                         | Meaning                                  |
-|-----------------|---------------------------------|------------------------------------------|
-| `SYSTEM_PROMPT` | `"You are an expert javascript developer"` | Base persona of the agent.   |
-| `CONTEXT_SIZE`  | `32000`                         | Model context size in tokens; pruning starts at 80%. |
-| `LLM_URL`       | `http://localhost:8080/v1/`     | Base URL of the OpenAI-compatible API.   |
+| Constant        | Meaning                                                        |
+|-----------------|----------------------------------------------------------------|
+| `SYSTEM_PROMPT` | Base persona of the agent (`"You are an expert javascript developer"`). |
+| `CONTEXT_SIZE`  | Model context size in tokens (`32000`); pruning starts at 80%. |
+| `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
+| `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |
+| `SESSIONS_DIR`  | Directory where sessions are saved (`.gamma/sessions`).        |
+
+`main.rs` contains two ready-made pairs of `LLM_URL` / `MODEL_NAME`, one for Azure OpenAI and one for a local server (`http://localhost:8080/v1/`, model `gemma-4`); comment out the one you do not use.
+
+| Environment variable | Meaning                                                              |
+|----------------------|----------------------------------------------------------------------|
+| `API_KEY`            | Optional. When set, it is sent as `Authorization: Bearer <API_KEY>`. |
 
 ## Development
 
