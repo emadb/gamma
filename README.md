@@ -25,7 +25,7 @@ git switch -c my-work        # keep your changes on a branch of your own (or: gi
 git switch 04-context
 ```
 
-`git diff 03-system-prompt 04-context` shows exactly what a step adds. The "Next step" section at the end of this README describes the exercise for the following step.
+`git diff 03-system-prompt 04-context` shows exactly what a step adds. On each step branch, the "Next step" section at the end of the README describes the exercise for the following step. `09-colors` is the last step, so `main` has no "Next step" section.
 
 ## Features
 
@@ -34,7 +34,7 @@ git switch 04-context
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
 - **Shell execution**: run shell commands, with a 60-second timeout.
-- **Approval before every tool call**: the agent asks for confirmation (`y/N`) before executing any tool.
+- **Approval before every tool call**: the agent asks for confirmation (`y/N`) before executing any tool. `/yolo on` skips the confirmation and approves every call until `/yolo off`.
 - **Project instructions**: if an `AGENTS.md` file exists in the working directory, its content is appended to the system prompt.
 - **Skills**: task-specific instructions loaded from `.gamma/skills/` (see [Skills](#skills)).
 - **Context management**:
@@ -94,6 +94,8 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 |------------|--------------------------------------------------------------------|
 | `/compact` | Summarize the conversation and restart the context from the summary. |
 | `/resume`  | Restore the most recent session saved in `.gamma/sessions/`.        |
+| `/yolo on` | Approve every tool call without asking (use with care: shell commands run unchecked). |
+| `/yolo off` | Ask for approval before every tool call again (the default).       |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
 ## Tools
@@ -104,7 +106,7 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 | `read_file`     | Read a file as numbered lines, capped at 2000 lines.                     |
 | `write_file`    | Create or overwrite a file.                                              |
 | `edit_files`    | Replace an exact snippet of text; the snippet must be unique in the file. |
-| `grep`          | Search a string or regular expression across files.                     |
+| `grep`          | Search a string or regular expression across files, capped at 200 matches. |
 | `shell_command` | Run a shell command (60-second timeout).                                 |
 
 ## Skills
@@ -127,6 +129,8 @@ At startup Gamma lists every skill's name, description and path in the system pr
 ```
 src/
   main.rs            CLI loop and commands
+  lib.rs             Library crate root: module list and public exports
+  message.rs         `Message`, `ToolCall` and `Completion` types
   user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
                      streamed tokens, tool approval prompt, info and error messages
   highlighter.rs     Rustyline helper that colors the prompt and the input line
