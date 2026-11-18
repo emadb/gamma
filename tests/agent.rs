@@ -58,6 +58,7 @@ fn roles(messages: &[Message]) -> Vec<&'static str> {
         .map(|m| match m {
             Message::System { .. } => "system",
             Message::User { .. } => "user",
+            Message::Assistant { .. } => "assistant",
         })
         .collect()
 }
@@ -65,7 +66,7 @@ fn roles(messages: &[Message]) -> Vec<&'static str> {
 #[tokio::test]
 async fn reply_is_returned() {
     let llm = FakeLlm::new(vec![text("hello")]);
-    let agent = agent(&llm);
+    let mut agent = agent(&llm);
 
     let reply = agent.chat("hi").await.unwrap();
 
@@ -79,24 +80,71 @@ async fn reply_is_returned() {
 }
 
 #[tokio::test]
-async fn each_turn_is_independent() {
+async fn second_turn_sees_the_first_one() {
     let llm = FakeLlm::new(vec![text("hello"), text("fine")]);
-    let agent = agent(&llm);
+    let mut agent = agent(&llm);
 
     agent.chat("hi").await.unwrap();
     agent.chat("how are you?").await.unwrap();
 
     let messages = llm.messages(1);
-    assert_eq!(roles(&messages), ["system", "user"]);
-    assert_eq!(messages[1].content(), "how are you?");
+    assert_eq!(roles(&messages), ["system", "user", "assistant", "user"]);
+    assert_eq!(messages[2].content(), "hello");
+    assert_eq!(messages[3].content(), "how are you?");
 }
 
 #[tokio::test]
-async fn error_is_returned() {
-    let llm = FakeLlm::new(vec![Err(anyhow::anyhow!("server down"))]);
-    let agent = agent(&llm);
+async fn failed_turn_is_removed_from_the_history() {
+    let llm = FakeLlm::new(vec![Err(anyhow::anyhow!("server down")), text("hello")]);
+    let mut agent = agent(&llm);
 
-    let error = agent.chat("hi").await.unwrap_err();
-
+    let error = agent.chat("first").await.unwrap_err();
     assert_eq!(error.to_string(), "server down");
+
+    agent.chat("second").await.unwrap();
+
+    let messages = llm.messages(1);
+    assert_eq!(roles(&messages), ["system", "user"]);
+    assert_eq!(messages[1].content(), "second");
+}
+
+#[tokio::test]
+async fn compact_replaces_the_history_with_the_summary() {
+    let llm = FakeLlm::new(vec![text("hello"), text("the summary"), text("after")]);
+    let mut agent = agent(&llm);
+
+    agent.chat("hi").await.unwrap();
+    agent.compact().await.unwrap();
+
+    assert_eq!(
+        roles(&llm.messages(1)),
+        ["system", "user", "assistant", "user"]
+    );
+
+    agent.chat("next").await.unwrap();
+
+    let messages = llm.messages(2);
+    assert_eq!(roles(&messages), ["system", "user", "user"]);
+    assert_eq!(messages[0].content(), SYSTEM_PROMPT);
+    assert_eq!(messages[1].content(), "the summary");
+    assert_eq!(messages[2].content(), "next");
+}
+
+#[tokio::test]
+async fn failed_compact_keeps_the_history() {
+    let llm = FakeLlm::new(vec![
+        text("hello"),
+        Err(anyhow::anyhow!("server down")),
+        text("after"),
+    ]);
+    let mut agent = agent(&llm);
+
+    agent.chat("hi").await.unwrap();
+    agent.compact().await.unwrap_err();
+    agent.chat("next").await.unwrap();
+
+    assert_eq!(
+        roles(&llm.messages(2)),
+        ["system", "user", "assistant", "user"]
+    );
 }

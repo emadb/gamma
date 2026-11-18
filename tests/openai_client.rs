@@ -51,6 +51,9 @@ async fn request_contains_messages_in_openai_format() {
         Message::User {
             content: "hi".to_string(),
         },
+        Message::Assistant {
+            content: "hello".to_string(),
+        },
     ];
 
     send(&server, &messages).await.unwrap();
@@ -62,7 +65,8 @@ async fn request_contains_messages_in_openai_format() {
         body["messages"],
         json!([
             { "role": "system", "content": "be brief" },
-            { "role": "user", "content": "hi" }
+            { "role": "user", "content": "hi" },
+            { "role": "assistant", "content": "hello" }
         ])
     );
 }
