@@ -87,4 +87,8 @@ impl Context {
         let estimated = summary.len() as u32 / 4;
         self.update_tokens(estimated);
     }
+
+    pub fn restore(&mut self, history: Vec<Message>) {
+        self.history = history;
+    }
 }

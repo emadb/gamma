@@ -38,6 +38,7 @@ git switch 04-context
   - token usage is tracked after every model response;
   - when usage exceeds 80% of the context size, old tool outputs are pruned (the 10 most recent messages are kept intact);
   - `/compact` replaces the whole conversation with a model-written summary.
+- **Sessions**: the conversation is saved after every turn to `.gamma/sessions/`, and `/resume` restores the most recent session.
 - **Tool loop limit**: a single turn stops after 10 tool iterations; send another message to continue.
 
 ## Tech Stack
@@ -88,6 +89,7 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 | Command    | Description                                                        |
 |------------|--------------------------------------------------------------------|
 | `/compact` | Summarize the conversation and restart the context from the summary. |
+| `/resume`  | Restore the most recent session saved in `.gamma/sessions/`.        |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
 ## Tools
@@ -108,21 +110,22 @@ src/
   main.rs            CLI loop and commands
   user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
                      tool approval prompt, info and error messages
-  agent.rs           Agent loop: model calls, tool execution, compact
+  agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
+  session_store.rs   Session persistence in .gamma/sessions/
   system_prompt.rs   System prompt built from AGENTS.md
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible client (adapter)
   tools/             Tool trait, registry and tool implementations
 tests/
-  agent.rs           Agent loop and compact tests with a fake LLM
+  agent.rs           Agent loop, compact and session tests with a fake LLM
   tools.rs           Tool tests on a temporary directory
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
   system_prompt.rs   AGENTS.md in the system prompt
   common/            Shared test helpers (temporary directory)
 ```
 
-Tests never touch the repo's files: `AGENTS.md` is read from a temporary directory passed to `build_system_prompt`.
+Tests never touch the repo's `.gamma/` directory: sessions and `AGENTS.md` are read from a temporary directory passed to `SessionStore::new` and `build_system_prompt`.
 
 ## Configuration
 
@@ -134,6 +137,7 @@ The settings are constants in `src/main.rs`:
 | `CONTEXT_SIZE`  | Model context size in tokens (`32000`); pruning starts at 80%. |
 | `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
 | `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |
+| `SESSIONS_DIR`  | Directory where sessions are saved (`.gamma/sessions`).        |
 
 `main.rs` contains two ready-made pairs of `LLM_URL` / `MODEL_NAME`, one for Azure OpenAI and one for a local server (`http://localhost:8080/v1/`, model `gemma-4`); comment out the one you do not use.
 
@@ -147,10 +151,11 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: sessions
+## Next step: streaming
 
-When the agent exits, the conversation is lost. Save it and let the user restore it:
+Today the reply appears only when the model has finished. Print it token by token as it arrives:
 
-- after every turn, write the whole history as JSON to `.gamma/sessions/session-<unix timestamp>.json` (derive `Serialize`/`Deserialize` on `Message` and `ToolCall`);
-- add a `/resume` command that loads the most recent session file and replaces the current history with it;
-- keep the sessions directory injectable, so tests can use a temporary directory instead of the repo's `.gamma/`.
+- send `"stream": true` and `"stream_options": { "include_usage": true }` in the request;
+- read the response as server-sent events (`reqwest-sse`, `tokio-stream`): each `data:` line is a chunk with a `delta`, the stream ends with `data: [DONE]`, and the last chunk carries the `usage`;
+- add an `on_token` callback to `Llm::send` and a `print_token` method to `UserChannel`, so the agent prints each token as soon as it arrives;
+- tool calls arrive in pieces too: merge the deltas by `index`, concatenating the `arguments` strings.

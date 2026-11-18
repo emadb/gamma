@@ -1,10 +1,12 @@
+use serde::{Deserialize, Serialize};
+
 pub struct Completion {
     pub content: String,
     pub tool_calls: Vec<ToolCall>,
     pub total_tokens: u32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Message {
     System {
         content: String,
@@ -39,7 +41,7 @@ impl Message {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCall {
     pub id: String,
     pub name: String,
