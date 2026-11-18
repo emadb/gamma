@@ -91,7 +91,7 @@ async fn main() -> anyhow::Result<()> {
 
 async fn chat(agent: &mut Agent, line: &str, terminal: &Arc<TerminalChannel>) {
     match agent.chat(line).await {
-        Ok(reply) => println!("{reply}\n"),
+        Ok(_) => terminal.info(""),
         Err(e) => terminal.error(&format!("error: {e:#}")),
     }
 }

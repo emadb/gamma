@@ -45,23 +45,35 @@ impl FakeLlm {
 
 #[async_trait(?Send)]
 impl Llm for FakeLlm {
-    async fn send(&self, messages: &[Message], tools: &[ToolSpec]) -> anyhow::Result<Completion> {
+    async fn send(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+        on_token: &(dyn for<'a> Fn(&'a str) + Sync),
+    ) -> anyhow::Result<Completion> {
         self.requests.lock().unwrap().push(Request {
             messages: messages.to_vec(),
             tools: tools.iter().map(|t| t.name.clone()).collect(),
         });
 
-        self.replies
+        let reply = self
+            .replies
             .lock()
             .unwrap()
             .pop_front()
-            .expect("the fake LLM has no more replies")
+            .expect("the fake LLM has no more replies");
+
+        if let Ok(completion) = &reply {
+            on_token(&completion.content);
+        }
+        reply
     }
 }
 
 struct FakeUi {
     approve: bool,
     seen: Mutex<Vec<(String, String)>>,
+    printed: Mutex<String>,
 }
 
 impl FakeUi {
@@ -69,11 +81,16 @@ impl FakeUi {
         Arc::new(Self {
             approve,
             seen: Mutex::default(),
+            printed: Mutex::default(),
         })
     }
 }
 
 impl UserChannel for FakeUi {
+    fn print_token(&self, token: &str) {
+        self.printed.lock().unwrap().push_str(token);
+    }
+
     fn ask_permission(&self, call: &ToolCall) -> bool {
         self.seen
             .lock()
@@ -358,6 +375,19 @@ async fn compact_replaces_the_history_with_the_summary() {
     assert_eq!(messages[0].content(), SYSTEM_PROMPT);
     assert_eq!(messages[1].content(), "the summary");
     assert_eq!(messages[2].content(), "next");
+}
+
+#[tokio::test]
+async fn reply_is_printed_but_the_summary_is_not() {
+    let ui = FakeUi::new(true);
+    let llm = FakeLlm::new(vec![text("hello"), text("the summary")]);
+    let sessions = TempDir::new("sessions");
+    let mut agent = agent(&llm, ui.clone(), &sessions);
+
+    agent.chat("hi").await.unwrap();
+    agent.compact().await.unwrap();
+
+    assert_eq!(*ui.printed.lock().unwrap(), "hello");
 }
 
 #[tokio::test]
