@@ -29,8 +29,7 @@ git switch 04-context
 
 ## Features
 
-- **Chat loop**: type a prompt, read the model's reply, repeat until `/quit`.
-- **Any OpenAI-compatible provider**: a local llama.cpp server or Azure OpenAI (with `API_KEY`).
+- **Project instructions**: if an `AGENTS.md` file exists in the working directory, its content is appended to the system prompt.
 
 ## Tech Stack
 
@@ -86,13 +85,18 @@ Type a question, for example "How do I read a file line by line in Rust?".
 src/
   main.rs            CLI loop and commands
   user_channel.rs    Terminal output for error messages
-  agent.rs           Agent: sends the user prompt to the model
+  agent.rs           Agent: sends the system prompt and the user prompt to the model
+  system_prompt.rs   System prompt built from AGENTS.md
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible client (adapter)
 tests/
   agent.rs           Agent tests with a fake LLM
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
+  system_prompt.rs   AGENTS.md in the system prompt
+  common/            Shared test helpers (temporary directory)
 ```
+
+Tests never touch the repo's files: `AGENTS.md` is read from a temporary directory passed to `build_system_prompt`.
 
 ## Configuration
 
@@ -100,6 +104,7 @@ The settings are constants in `src/main.rs`:
 
 | Constant        | Meaning                                                        |
 |-----------------|----------------------------------------------------------------|
+| `SYSTEM_PROMPT` | Base persona of the agent (`"You are a coding assistant"`). |
 | `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
 | `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |
 
@@ -115,10 +120,11 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: system prompt
+## Next step: context
 
-Today the model receives only the user's prompt. Tell it who it is and how the project works:
+Today every prompt is sent alone, so the model forgets the previous turns. Keep the conversation:
 
-- add the `system` role to `Message` and send a system message before the user's prompt;
-- build the system prompt from a base persona (`"You are a coding assistant"`) and, if the working directory contains an `AGENTS.md` file, append its content under a `# Project instructions (AGENTS.md)` heading;
-- read `AGENTS.md` from a directory passed as a parameter, so tests can use a temporary directory.
+- a `Context` that holds the history: the system prompt, then every user and assistant message (add the `assistant` role to `Message`);
+- send the whole history on every turn, and append the reply to it;
+- if a turn fails, remove its user message from the history;
+- a `/compact` command that asks the model to summarize the conversation and restarts the history from that summary.

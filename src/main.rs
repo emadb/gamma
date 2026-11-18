@@ -1,5 +1,9 @@
-use gamma::{Agent, Client, TerminalChannel};
+use std::path::Path;
+
+use gamma::{Agent, Client, TerminalChannel, build_system_prompt};
 use rustyline::error::ReadlineError;
+
+const SYSTEM_PROMPT: &str = "You are a coding assistant";
 
 // AZURE
 const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
@@ -13,11 +17,13 @@ const MODEL_NAME: &str = "gpt-5.6-sol";
 async fn main() -> anyhow::Result<()> {
     println!("Hello, I'm Gamma, how can I help you today?");
 
+    let system_prompt = build_system_prompt(SYSTEM_PROMPT, Path::new("."));
+
     let api_key = std::env::var("API_KEY").ok();
 
     let terminal = TerminalChannel::new();
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
-    let agent = Agent::new(llm);
+    let agent = Agent::new(llm, &system_prompt);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 

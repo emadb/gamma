@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use gamma::{Agent, Completion, Llm, Message};
 
+const SYSTEM_PROMPT: &str = "system prompt";
+
 #[derive(Clone, Default)]
 struct FakeLlm {
     replies: Arc<Mutex<VecDeque<anyhow::Result<Completion>>>>,
@@ -47,13 +49,14 @@ fn text(content: &str) -> anyhow::Result<Completion> {
 }
 
 fn agent(llm: &FakeLlm) -> Agent {
-    Agent::new(Box::new(llm.clone()))
+    Agent::new(Box::new(llm.clone()), SYSTEM_PROMPT)
 }
 
 fn roles(messages: &[Message]) -> Vec<&'static str> {
     messages
         .iter()
         .map(|m| match m {
+            Message::System { .. } => "system",
             Message::User { .. } => "user",
         })
         .collect()
@@ -70,8 +73,9 @@ async fn reply_is_returned() {
     assert_eq!(llm.request_count(), 1);
 
     let messages = llm.messages(0);
-    assert_eq!(roles(&messages), ["user"]);
-    assert_eq!(messages[0].content(), "hi");
+    assert_eq!(roles(&messages), ["system", "user"]);
+    assert_eq!(messages[0].content(), SYSTEM_PROMPT);
+    assert_eq!(messages[1].content(), "hi");
 }
 
 #[tokio::test]
@@ -83,8 +87,8 @@ async fn each_turn_is_independent() {
     agent.chat("how are you?").await.unwrap();
 
     let messages = llm.messages(1);
-    assert_eq!(roles(&messages), ["user"]);
-    assert_eq!(messages[0].content(), "how are you?");
+    assert_eq!(roles(&messages), ["system", "user"]);
+    assert_eq!(messages[1].content(), "how are you?");
 }
 
 #[tokio::test]

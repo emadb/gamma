@@ -4,13 +4,14 @@ pub struct Completion {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    System { content: String },
     User { content: String },
 }
 
 impl Message {
     pub fn content(&self) -> &str {
         match self {
-            Self::User { content } => content,
+            Self::System { content } | Self::User { content } => content,
         }
     }
 }
