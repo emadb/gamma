@@ -44,7 +44,7 @@ async fn main() -> anyhow::Result<()> {
 
     let api_key = std::env::var("API_KEY").ok();
 
-    let terminal = Arc::new(TerminalChannel);
+    let terminal = Arc::new(TerminalChannel::new());
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
     let mut agent = Agent::new(
         llm,
@@ -74,6 +74,14 @@ async fn main() -> anyhow::Result<()> {
             "/quit" => break,
             "" => continue,
             "/compact" => agent.compact().await?,
+            "/yolo on" => {
+                terminal.set_yolo_on();
+                terminal.info("[YOLO mode on]");
+            },
+            "/yolo off" => {
+                terminal.set_yolo_off();
+                terminal.info("[YOLO mode off]");
+            },
             "/resume" => {
                 let result = agent.resume()?;
                 let msg = if let Some(_r) = result {
