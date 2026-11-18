@@ -1,15 +1,6 @@
-use std::path::Path;
-use std::sync::Arc;
+use std::io::Write;
 
-use crossterm::style::Stylize;
-use gamma::{
-    Agent, Client, PromptHelper, SessionStore, TerminalChannel, build_system_prompt,
-    tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
-};
-use rustyline::error::ReadlineError;
-
-const SYSTEM_PROMPT: &str = "You are an expert javascript developer";
-const CONTEXT_SIZE: u32 = 32000;
+use gamma::{Agent, Client, TerminalChannel};
 
 // AZURE
 const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
@@ -19,87 +10,30 @@ const MODEL_NAME: &str = "gpt-5.6-sol";
 // const LLM_URL: &str = "http://localhost:8080/v1/";
 // const MODEL_NAME: &str = "gemma-4";
 
-const SESSIONS_DIR: &str = ".gamma/sessions";
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    println!(
-        "{}",
-        "Hello, I'm Gamma, how can I help you today?"
-            .to_string()
-            .bold()
-            .magenta()
-    );
-
-    let system_prompt = build_system_prompt(SYSTEM_PROMPT, Path::new("."));
-    let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
-
-    let mut tools = ToolRegistry::new();
-    tools.register(Ls::new(std::env::current_dir()?));
-    tools.register(ReadFile::new(std::env::current_dir()?));
-    tools.register(WriteFile::new(std::env::current_dir()?));
-    tools.register(Grep::new());
-    tools.register(ShellCommand::new());
-    tools.register(Edit::new());
+    println!("Hello, I'm Gamma, how can I help you today?");
 
     let api_key = std::env::var("API_KEY").ok();
 
-    let terminal = Arc::new(TerminalChannel::new());
+    let terminal = TerminalChannel::new();
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
-    let mut agent = Agent::new(
-        llm,
-        terminal.clone(),
-        &system_prompt,
-        tools,
-        CONTEXT_SIZE,
-        session_store,
-    );
+    let agent = Agent::new(llm);
 
-    let mut rl = rustyline::Editor::new()?;
-    rl.set_helper(Some(PromptHelper));
+    print!("Γ ");
+    std::io::stdout().flush()?;
 
-    loop {
-        let prompt = match rl.readline("Γ ") {
-            Ok(line) => line,
-            Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
-            Err(e) => {
-                terminal.error(&format!("Error: {e}"));
-                break;
-            }
-        };
-        let _ = rl.add_history_entry(prompt.as_str());
-        println!();
+    let mut prompt = String::new();
+    std::io::stdin().read_line(&mut prompt)?;
+    println!();
 
-        match prompt.trim() {
-            "/quit" => break,
-            "" => continue,
-            "/compact" => agent.compact().await?,
-            "/yolo on" => {
-                terminal.set_yolo_on();
-                terminal.info("[YOLO mode on]");
-            },
-            "/yolo off" => {
-                terminal.set_yolo_off();
-                terminal.info("[YOLO mode off]");
-            },
-            "/resume" => {
-                let result = agent.resume()?;
-                let msg = if let Some(_r) = result {
-                    "[Session restored]"
-                } else {
-                    "[Session not found]"
-                };
-                terminal.info(msg);
-            }
-            prompt => chat(&mut agent, prompt, &terminal).await,
-        }
-    }
+    chat(&agent, prompt.trim(), &terminal).await;
     Ok(())
 }
 
-async fn chat(agent: &mut Agent, line: &str, terminal: &Arc<TerminalChannel>) {
+async fn chat(agent: &Agent, line: &str, terminal: &TerminalChannel) {
     match agent.chat(line).await {
-        Ok(_) => terminal.info(""),
+        Ok(reply) => println!("{reply}\n"),
         Err(e) => terminal.error(&format!("error: {e:#}")),
     }
 }
