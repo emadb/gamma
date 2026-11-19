@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crossterm::style::Stylize;
 use gamma::{
     Agent, Client, PromptHelper, SessionStore, TerminalChannel, build_system_prompt,
-    tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
+    tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
 
@@ -40,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(WriteFile::new(std::env::current_dir()?));
     tools.register(Grep::new());
     tools.register(ShellCommand::new());
-    tools.register(Edit::new());
+    tools.register(EditFile::new());
 
     let api_key = std::env::var("API_KEY").ok();
 

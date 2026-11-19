@@ -10,6 +10,7 @@ use crate::tools::TypedTool;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ShellCommandArgs {
+    /// The command to run
     command: String,
 }
 
@@ -31,6 +32,7 @@ impl Default for ShellCommand {
 impl TypedTool for ShellCommand {
     const NAME: &'static str = "shell_command";
     const DESCRIPTION: &'static str = "Execute a shell command with specified arguments";
+    const READ_ONLY: bool = false;
     type Args = ShellCommandArgs;
 
     async fn run(&self, args: ShellCommandArgs) -> anyhow::Result<String> {
@@ -38,6 +40,12 @@ impl TypedTool for ShellCommand {
             .arg("-c")
             .arg(args.command)
             .current_dir(".")
+            .env("PAGER", "cat")
+            .env("GIT_PAGER", "cat")
+            .env("GIT_EDITOR", "true")
+            .env("TERM", "dumb")
+            .env("NO_COLOR", "1")
+            .process_group(0)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)

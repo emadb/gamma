@@ -1,6 +1,6 @@
 use std::fs;
 
-use gamma::tools::{Edit, Grep, Ls, ReadFile, ShellCommand, Tool, WriteFile};
+use gamma::tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, Tool, WriteFile};
 use serde_json::json;
 
 mod common;
@@ -11,7 +11,7 @@ async fn write_file_creates_the_file() {
     let dir = TempDir::new("write");
     let tool = WriteFile::new(dir.path().to_path_buf());
 
-    let args = json!({ "file": "a.txt", "content": "one\ntwo\n" }).to_string();
+    let args = json!({ "path": "a.txt", "content": "one\ntwo\n" }).to_string();
     tool.execute(&args).await.unwrap();
 
     assert_eq!(
@@ -27,7 +27,7 @@ async fn read_file_numbers_the_lines_from_one() {
     let tool = ReadFile::new(dir.path().to_path_buf());
 
     let output = tool
-        .execute(&json!({ "file_name": "a.txt" }).to_string())
+        .execute(&json!({ "path": "a.txt" }).to_string())
         .await
         .unwrap();
 
@@ -40,7 +40,7 @@ async fn read_file_reports_a_missing_file() {
     let tool = ReadFile::new(dir.path().to_path_buf());
 
     let error = tool
-        .execute(&json!({ "file_name": "missing.txt" }).to_string())
+        .execute(&json!({ "path": "missing.txt" }).to_string())
         .await
         .unwrap_err();
 
@@ -53,8 +53,8 @@ async fn edit_replaces_a_unique_snippet() {
     let file = dir.path().join("a.txt");
     fs::write(&file, "alpha beta gamma").unwrap();
 
-    let args = json!({ "file": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    Edit::new().execute(&args).await.unwrap();
+    let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
+    EditFile::new().execute(&args).await.unwrap();
 
     assert_eq!(fs::read_to_string(&file).unwrap(), "alpha delta gamma");
 }
@@ -65,8 +65,8 @@ async fn edit_rejects_an_ambiguous_snippet() {
     let file = dir.path().join("a.txt");
     fs::write(&file, "beta beta").unwrap();
 
-    let args = json!({ "file": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    let error = Edit::new().execute(&args).await.unwrap_err();
+    let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
+    let error = EditFile::new().execute(&args).await.unwrap_err();
 
     assert!(error.to_string().contains("matched 2 times"), "{error}");
     assert_eq!(fs::read_to_string(&file).unwrap(), "beta beta");
@@ -78,8 +78,8 @@ async fn edit_rejects_a_missing_snippet() {
     let file = dir.path().join("a.txt");
     fs::write(&file, "alpha").unwrap();
 
-    let args = json!({ "file": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    let error = Edit::new().execute(&args).await.unwrap_err();
+    let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
+    let error = EditFile::new().execute(&args).await.unwrap_err();
 
     assert!(error.to_string().contains("not found"), "{error}");
 }
@@ -145,14 +145,36 @@ async fn read_file_truncates_after_2000_lines() {
     let tool = ReadFile::new(dir.path().to_path_buf());
 
     let output = tool
-        .execute(&json!({ "file_name": "big.txt" }).to_string())
+        .execute(&json!({ "path": "big.txt" }).to_string())
         .await
         .unwrap();
 
     let lines: Vec<&str> = output.lines().collect();
     assert_eq!(lines.len(), 2001);
     assert_eq!(lines[1999], " 2000\tline 2000");
-    assert_eq!(lines[2000], "[...more 5 lines...]");
+    assert_eq!(
+        lines[2000],
+        "[Showing lines 1-2000 of 2005. Use offset=2001 to continue.]"
+    );
+}
+
+#[tokio::test]
+async fn read_file_continues_from_the_offset() {
+    let dir = TempDir::new("read-offset");
+    let content: String = (1..=10).map(|i| format!("line {i}\n")).collect();
+    fs::write(dir.path().join("a.txt"), content).unwrap();
+    let tool = ReadFile::new(dir.path().to_path_buf());
+
+    let output = tool
+        .execute(&json!({ "path": "a.txt", "offset": 4, "limit": 3 }).to_string())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        output,
+        "    4\tline 4\n    5\tline 5\n    6\tline 6\n\
+         [Showing lines 4-6 of 10. Use offset=7 to continue.]"
+    );
 }
 
 #[tokio::test]
@@ -162,7 +184,7 @@ async fn read_file_rejects_a_directory() {
     let tool = ReadFile::new(dir.path().to_path_buf());
 
     let error = tool
-        .execute(&json!({ "file_name": "sub" }).to_string())
+        .execute(&json!({ "path": "sub" }).to_string())
         .await
         .unwrap_err();
 
@@ -175,7 +197,7 @@ async fn write_file_overwrites_an_existing_file() {
     fs::write(dir.path().join("a.txt"), "old content that is longer").unwrap();
     let tool = WriteFile::new(dir.path().to_path_buf());
 
-    let args = json!({ "file": "a.txt", "content": "new" }).to_string();
+    let args = json!({ "path": "a.txt", "content": "new" }).to_string();
     tool.execute(&args).await.unwrap();
 
     assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "new");
@@ -187,7 +209,7 @@ async fn write_file_rejects_a_directory() {
     fs::create_dir(dir.path().join("sub")).unwrap();
     let tool = WriteFile::new(dir.path().to_path_buf());
 
-    let args = json!({ "file": "sub", "content": "x" }).to_string();
+    let args = json!({ "path": "sub", "content": "x" }).to_string();
     let error = tool.execute(&args).await.unwrap_err();
 
     assert!(error.to_string().contains("is a directory"), "{error}");
@@ -199,8 +221,8 @@ async fn edit_reports_a_missing_file() {
     let dir = TempDir::new("edit-no-file");
     let file = dir.path().join("missing.txt");
 
-    let args = json!({ "file": file, "old_text": "a", "new_text": "b" }).to_string();
-    let error = Edit::new().execute(&args).await.unwrap_err();
+    let args = json!({ "path": file, "old_text": "a", "new_text": "b" }).to_string();
+    let error = EditFile::new().execute(&args).await.unwrap_err();
 
     assert!(
         error.to_string().contains("Error while reading file"),
@@ -319,7 +341,7 @@ async fn tools_reject_invalid_arguments() {
         Box::new(Ls::new(root.clone())),
         Box::new(ReadFile::new(root.clone())),
         Box::new(WriteFile::new(root)),
-        Box::new(Edit::new()),
+        Box::new(EditFile::new()),
         Box::new(Grep::new()),
         Box::new(ShellCommand::new()),
     ];

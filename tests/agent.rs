@@ -111,6 +111,9 @@ impl Tool for Echo {
     fn description(&self) -> &'static str {
         "Returns the arguments"
     }
+    fn is_read_only(&self) -> bool {
+        false
+    }
 
     fn schema(&self) -> serde_json::Value {
         serde_json::json!({ "type": "object" })
@@ -131,6 +134,10 @@ impl Tool for Fail {
 
     fn description(&self) -> &'static str {
         "Always fails"
+    }
+
+    fn is_read_only(&self) -> bool {
+        false
     }
 
     fn schema(&self) -> serde_json::Value {
@@ -288,7 +295,9 @@ async fn denied_tool_is_not_executed() {
         tool_outputs(&llm.messages(1)),
         [(
             "call-1".to_string(),
-            "User has blocked the execution".to_string()
+            "The user doesn’t want to proceed with this tool use. The tool use was rejected. \
+             STOP what you are doing and wait for the user to tell you how to proceed."
+                .to_string()
         )]
     );
 }
@@ -303,13 +312,16 @@ async fn unknown_tool_is_reported_with_the_call_id() {
 
     assert_eq!(
         tool_outputs(&llm.messages(1)),
-        [("call-7".to_string(), "Unknown tool: missing".to_string())]
+        [(
+            "call-7".to_string(),
+            "Unknown tool: missing. Available tools: echo, fail".to_string()
+        )]
     );
 }
 
 #[tokio::test]
 async fn iteration_limit_keeps_the_work_in_the_history() {
-    let mut replies: Vec<_> = (0..10)
+    let mut replies: Vec<_> = (0..50)
         .map(|i| tool_call(&format!("call-{i}"), "echo", "{}"))
         .collect();
     replies.push(text("continued"));
@@ -320,17 +332,17 @@ async fn iteration_limit_keeps_the_work_in_the_history() {
 
     let notice = agent.chat("loop").await.unwrap();
     assert!(
-        notice.contains("stopped after 10 tool iterations"),
+        notice.contains("stopped after 50 tool iterations"),
         "{notice}"
     );
-    assert_eq!(llm.request_count(), 10);
+    assert_eq!(llm.request_count(), 50);
 
     let reply = agent.chat("continue").await.unwrap();
     assert_eq!(reply, "continued");
 
-    let messages = llm.messages(10);
-    assert_eq!(messages.len(), 23);
-    assert_eq!(tool_outputs(&messages).len(), 10);
+    let messages = llm.messages(50);
+    assert_eq!(messages.len(), 103);
+    assert_eq!(tool_outputs(&messages).len(), 50);
 }
 
 #[tokio::test]
@@ -444,7 +456,7 @@ async fn tool_error_is_sent_to_the_model() {
     assert_eq!(reply, "sorry");
     assert_eq!(
         tool_outputs(&llm.messages(1)),
-        [("call-1".to_string(), "disk full".to_string())]
+        [("call-1".to_string(), "Error: disk full".to_string())]
     );
 }
 

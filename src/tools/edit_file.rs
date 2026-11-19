@@ -8,35 +8,39 @@ use crate::tools::TypedTool;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct EditArgs {
-    file: String,
+    /// Path of the file to edit, relative to the project root.
+    path: String,
+    /// Exact text to replace, copied from read_file output WITHOUT the line-number prefix.
     old_text: String,
+    /// Replacement text. Must differ from old_text.
     new_text: String,
 }
 
-pub struct Edit {}
+pub struct EditFile {}
 
-impl Edit {
+impl EditFile {
     pub fn new() -> Self {
         Self {}
     }
 }
 
-impl Default for Edit {
+impl Default for EditFile {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[async_trait]
-impl TypedTool for Edit {
+impl TypedTool for EditFile {
     const NAME: &'static str = "edit_files";
     const DESCRIPTION: &'static str = "Replaces an exact snippet of text in a file with a new snippet. `old_text` must be unique in the file.";
+    const READ_ONLY: bool = false;
     type Args = EditArgs;
 
     async fn run(&self, args: EditArgs) -> anyhow::Result<String> {
-        let content: std::io::Result<String> = fs::read_to_string(&args.file);
+        let content: std::io::Result<String> = fs::read_to_string(&args.path);
         if let Err(err) = content {
-            anyhow::bail!("Error while reading file {}: {}", args.file, err);
+            anyhow::bail!("Error while reading file {}: {}", args.path, err);
         }
 
         let content = content.unwrap();
@@ -50,8 +54,8 @@ impl TypedTool for Edit {
             ),
             1 => {
                 let updated = content.replacen(&args.old_text, &args.new_text, 1);
-                fs::write(&args.file, updated)?;
-                Ok(format!("Successfully edited {}", args.file))
+                fs::write(&args.path, updated)?;
+                Ok(format!("Successfully edited {}", args.path))
             }
             n => anyhow::bail!(
                 "Error: `old_text` matched {} times. Include additional surrounding lines to make the match unique.",

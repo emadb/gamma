@@ -14,9 +14,10 @@ const MAX_MATCHES: usize = 200;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct GrepArgs {
-    #[serde()]
-    pattern: String,
+    /// The path of the file relative to the project root.
     path: Option<String>,
+    /// The regular expression to use to find the string.
+    pattern: String,
 }
 
 pub struct Grep {}
@@ -37,6 +38,7 @@ impl Default for Grep {
 impl TypedTool for Grep {
     const NAME: &'static str = "grep";
     const DESCRIPTION: &'static str = "Search for a specific string or regular expression within files. Use this tool to find where a variable, function, or class is defined or used across the codebase. You can provide a directory path to narrow down the search. If no path is provided, it searches the entire project.";
+    const READ_ONLY: bool = true;
     type Args = GrepArgs;
 
     async fn run(&self, args: GrepArgs) -> anyhow::Result<String> {

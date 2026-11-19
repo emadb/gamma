@@ -10,7 +10,9 @@ use crate::tools::TypedTool;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct WriteFileArgs {
-    file: String,
+    /// The file name to write toi
+    path: String,
+    /// The content of the file that will be written
     content: String,
 }
 
@@ -28,17 +30,31 @@ impl WriteFile {
 impl TypedTool for WriteFile {
     const NAME: &'static str = "write_file";
     const DESCRIPTION: &'static str = "Write content to a new file or an existing file. The content will be completely write inside the file. Any existing content will be overwritten.";
+    const READ_ONLY: bool = false;
     type Args = WriteFileArgs;
 
     async fn run(&self, args: WriteFileArgs) -> anyhow::Result<String> {
-        let target = self.root.join(&args.file);
+        let target = self.root.join(&args.path);
         if target.is_dir() {
-            anyhow::bail!("'{}' is a directory", args.file);
+            anyhow::bail!("'{}' is a directory", args.path);
         }
 
-        fs::write(&target, &args.content)
-            .with_context(|| format!("cannot write '{}'", args.file))?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let target_exists = target.exists();
 
-        Ok(args.content)
+        fs::write(&target, &args.content)
+            .with_context(|| format!("cannot write '{}'", args.path))?;
+        let verb = if target_exists {
+            "Overwrote"
+        } else {
+            "Created"
+        };
+        Ok(format!(
+            "{verb} {} ({} lines)",
+            args.path,
+            args.content.lines().count()
+        ))
     }
 }

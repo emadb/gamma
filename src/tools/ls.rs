@@ -11,6 +11,7 @@ const MAX_ENTRIES: usize = 500;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct LsArgs {
+    /// The path of the folder that you have to list
     path: String,
 }
 
@@ -28,6 +29,7 @@ impl Ls {
 impl TypedTool for Ls {
     const NAME: &'static str = "list_files";
     const DESCRIPTION: &'static str = "List files and directories in a path. Output is a tree-like listing with a cap of 500 items on the number of entries.";
+    const READ_ONLY: bool = true;
     type Args = LsArgs;
 
     async fn run(&self, args: LsArgs) -> anyhow::Result<String> {

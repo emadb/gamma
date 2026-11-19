@@ -6,8 +6,8 @@ use crate::{
     tools::{ToolRegistry, ToolResult},
     user_channel::Channel,
 };
-
-const MAX_ITERATIONS: u8 = 10;
+const MAX_RESULT_CHARS: usize = 20_000;
+const MAX_ITERATIONS: u8 = 50;
 const SUMMARY_PROMPT: &str = "\
     Summarize the work done so far in this conversation, so that you can continue \
     the work starting from this summary alone. Include:
@@ -110,27 +110,54 @@ impl Agent {
 
     async fn execute_tool(&self, tool_call: &ToolCall) -> ToolResult {
         let Some(tool) = self.tools.get(&tool_call.name) else {
+            let specs: Vec<String> = self.tools.specs().iter().map(|t| t.name.clone()).collect();
             return ToolResult {
                 id: tool_call.id.clone(),
-                content: format!("Unknown tool: {}", tool_call.name),
+                content: format!(
+                    "Unknown tool: {}. Available tools: {}",
+                    tool_call.name,
+                    specs.join(", ")
+                ),
             };
         };
-        if !self.user_channel.ask_permission(tool_call) {
+        if !tool.is_read_only() && !self.user_channel.ask_permission(tool_call) {
             return ToolResult {
                 id: tool_call.id.clone(),
-                content: String::from("User has blocked the execution"),
+                content: String::from(
+                    "The user doesn’t want to proceed with this tool use. The tool use was rejected. STOP what you are doing and wait for the user to tell you how to proceed.",
+                ),
             };
         }
 
         match tool.execute(&tool_call.arguments).await {
             Ok(content) => ToolResult {
                 id: tool_call.id.clone(),
-                content,
+                content: cap_content(&tool_call.id, content),
             },
             Err(e) => ToolResult {
                 id: tool_call.id.clone(),
-                content: format!("{e:#}"),
+                content: format!("Error: {e:#}"),
             },
         }
     }
+}
+
+fn cap_content(id: &String, content: String) -> String {
+    let total = content.chars().count();
+    if total <= MAX_RESULT_CHARS {
+        return content;
+    }
+    let path = format!(".gamma/tool-output/{id}.txt");
+    let _ = std::fs::create_dir_all(".gamma/tool-output");
+    let _ = std::fs::write(&path, &content);
+
+    let head: String = content.chars().take(MAX_RESULT_CHARS / 4).collect();
+    let tail: String = content
+        .chars()
+        .skip(total - MAX_RESULT_CHARS * 3 / 4)
+        .collect();
+    format!(
+        "{head}\n[... {} chars truncated. Full output: {path} (use read_file with offset) ...]\n{tail}",
+        total - MAX_RESULT_CHARS
+    )
 }
