@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 pub struct Completion {
     pub content: String,
     pub tool_calls: Vec<ToolCall>,
-    pub total_tokens: u32,
+    pub total_tokens: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

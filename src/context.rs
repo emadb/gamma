@@ -61,8 +61,14 @@ impl Context {
         });
     }
 
-    pub fn update_tokens(&mut self, total_tokens: u32) {
-        self.token_count = total_tokens;
+    pub fn update_tokens(&mut self, total_tokens: Option<u32>) {
+        match total_tokens {
+            Some(total_tokens) => self.token_count = total_tokens,
+            None => {
+                let tc: usize = self.history.iter().map(|m: &Message| m.content().len()).sum();
+                self.token_count = (tc / 4) as u32;
+            }
+        }
     }
 
     pub fn prune_tool_outputs(&mut self) {
@@ -85,7 +91,7 @@ impl Context {
         self.push_system();
         self.push_user(summary);
         let estimated = summary.len() as u32 / 4;
-        self.update_tokens(estimated);
+        self.update_tokens(Some(estimated));
     }
 
     pub fn restore(&mut self, history: Vec<Message>) {

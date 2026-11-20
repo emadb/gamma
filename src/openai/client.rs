@@ -63,7 +63,7 @@ impl Llm for Client {
         let mut completion = Completion {
             content: String::new(),
             tool_calls: vec![],
-            total_tokens: 0,
+            total_tokens: None,
         };
 
         while let Some(event) = events.next().await {
@@ -75,7 +75,7 @@ impl Llm for Client {
             let chunk: Chunk = serde_json::from_str(&data)?;
 
             if let Some(usage) = chunk.usage {
-                completion.total_tokens = usage.total_tokens;
+                completion.total_tokens = Some(usage.total_tokens);
             }
 
             for choice in chunk.choices {
