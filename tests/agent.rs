@@ -90,6 +90,9 @@ impl UserChannel for FakeUi {
     fn print_token(&self, token: &str) {
         self.printed.lock().unwrap().push_str(token);
     }
+    fn print_tool(&self, tool: &str) {
+        self.printed.lock().unwrap().push_str(tool);
+    }
 
     fn ask_permission(&self, call: &ToolCall) -> bool {
         self.seen
