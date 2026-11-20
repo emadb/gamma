@@ -8,7 +8,9 @@ use crate::message::ToolCall;
 
 pub trait UserChannel: Send + Sync {
     fn print_token(&self, token: &str);
+    fn print_tool(&self, output: &str);
     fn ask_permission(&self, call: &ToolCall) -> bool;
+
 }
 
 pub type Channel = Arc<dyn UserChannel>;
@@ -41,6 +43,9 @@ impl UserChannel for TerminalChannel {
         print!("{token}");
         let _ = std::io::stdout().flush();
     }
+    fn print_tool(&self, msg: &str) {
+        println!("{}", msg.dark_grey());
+    }
 
     fn ask_permission(&self, call: &ToolCall) -> bool {
         if self.yolo_on.load(Ordering::Relaxed) {
@@ -51,7 +56,7 @@ impl UserChannel for TerminalChannel {
         print!(
             "{}",
             format!(
-                "\n\nProceed with the execution of {} with these arguments: {}? [y/N]",
+                "\nProceed with the execution of {} with these arguments: {}? [y/N]",
                 call.name, call.arguments
             )
             .bold()

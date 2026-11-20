@@ -100,6 +100,7 @@ impl Agent {
 
             for t in tool_calls {
                 let result = self.execute_tool(&t).await;
+                self.user_channel.print_tool(&result.content);
                 self.context.push_tool(result);
             }
         }
