@@ -64,7 +64,7 @@ impl TypedTool for ShellCommand {
                         .status();
                 }
                 bail!("command timed out after {}s", limit.as_secs())
-            },
+            }
         };
 
         Ok(format_output(&output))

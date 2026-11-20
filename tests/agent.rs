@@ -172,14 +172,17 @@ fn call(id: &str, name: &str) -> ToolCall {
 }
 
 fn with_tokens(reply: anyhow::Result<Completion>, total_tokens: u32) -> anyhow::Result<Completion> {
-    reply.map(|c| Completion { total_tokens, ..c })
+    reply.map(|c| Completion {
+        total_tokens: Some(total_tokens),
+        ..c
+    })
 }
 
 fn completion(content: &str, tool_calls: Vec<ToolCall>) -> anyhow::Result<Completion> {
     Ok(Completion {
         content: content.to_string(),
         tool_calls,
-        total_tokens: 0,
+        total_tokens: Some(0),
     })
 }
 

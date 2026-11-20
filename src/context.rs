@@ -65,7 +65,11 @@ impl Context {
         match total_tokens {
             Some(total_tokens) => self.token_count = total_tokens,
             None => {
-                let tc: usize = self.history.iter().map(|m: &Message| m.content().len()).sum();
+                let tc: usize = self
+                    .history
+                    .iter()
+                    .map(|m: &Message| m.content().len())
+                    .sum();
                 self.token_count = (tc / 4) as u32;
             }
         }

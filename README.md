@@ -33,16 +33,20 @@ git switch 04-context
 - **Colored terminal UI**: the `Γ` prompt, user input, info, errors and approval requests use distinct colors.
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
-- **Shell execution**: run shell commands, with a 60-second timeout.
-- **Approval before every tool call**: the agent asks for confirmation (`y/N`) before executing any tool. `/yolo on` skips the confirmation and approves every call until `/yolo off`.
+- **Shell execution**: run shell commands non-interactively (no stdin, no pager, no colors), with a 60-second timeout that kills the command and every process it started.
+- **Project sandbox**: the file tools resolve every path against the working directory and refuse paths that point outside it (for example `../secret.txt`).
+- **Approval before every write**: read-only tools (`list_files`, `read_file`, `grep`) run without asking. The agent asks for confirmation (`y/N`) before `write_file`, `edit_files` and `shell_command`. `/yolo on` skips the confirmation and approves every call until `/yolo off`.
+- **Environment**: the system prompt always includes an *Environment* section (working directory, platform, date, git branch and number of changed files).
 - **Project instructions**: if an `AGENTS.md` file exists in the working directory, its content is appended to the system prompt.
 - **Skills**: task-specific instructions loaded from `.gamma/skills/` (see [Skills](#skills)).
 - **Context management**:
-  - token usage is tracked after every model response;
+  - token usage is tracked after every model response; when the server does not report usage, it is estimated as one token every 4 characters of history;
+  - a tool output longer than 20,000 characters is truncated (first quarter and last three quarters are kept) and the full output is saved to `.gamma/tool-output/<call-id>.txt`, so the model can read it with `read_file`;
   - when usage exceeds 80% of the context size, old tool outputs are pruned (the 10 most recent messages are kept intact);
   - `/compact` replaces the whole conversation with a model-written summary.
 - **Sessions**: the conversation is saved after every turn to `.gamma/sessions/`, and `/resume` restores the most recent session.
-- **Tool loop limit**: a single turn stops after 10 tool iterations; send another message to continue.
+- **Tool loop limit**: a single turn stops after 50 tool iterations; send another message to continue.
+- **Errors the model can act on**: an unknown tool name returns the list of available tools, and invalid arguments return the expected JSON schema.
 
 ## Tech Stack
 
@@ -100,14 +104,16 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 
 ## Tools
 
-| Tool            | Description                                                              |
-|-----------------|--------------------------------------------------------------------------|
-| `list_files`    | Tree-like listing of a directory, capped at 500 entries.                 |
-| `read_file`     | Read a file as numbered lines, capped at 2000 lines.                     |
-| `write_file`    | Create or overwrite a file.                                              |
-| `edit_files`    | Replace an exact snippet of text; the snippet must be unique in the file. |
-| `grep`          | Search a string or regular expression across files, capped at 200 matches. |
-| `shell_command` | Run a shell command (60-second timeout).                                 |
+| Tool            | Approval | Description                                                              |
+|-----------------|----------|--------------------------------------------------------------------------|
+| `list_files`    | no       | Tree-like listing of a directory, capped at 500 entries.                 |
+| `read_file`     | no       | Read a file as numbered lines. `offset` and `limit` select a range; at most 2000 lines per call. |
+| `grep`          | no       | Search a regular expression across files, capped at 200 matches; paths are relative to the project. |
+| `write_file`    | yes      | Create or overwrite a file, creating missing parent directories.        |
+| `edit_files`    | yes      | Replace an exact snippet of text; the snippet must be unique in the file. |
+| `shell_command` | yes      | Run a shell command (60-second timeout).                                 |
+
+The file tools take a `path` argument relative to the project root.
 
 ## Skills
 
@@ -141,7 +147,7 @@ src/
   skills.rs          SKILL.md discovery and parsing
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible streaming client (adapter)
-  tools/             Tool trait, registry and tool implementations
+  tools/             Tool trait, registry, path resolution and tool implementations
 tests/
   agent.rs           Agent loop, compact and session tests with a fake LLM
   tools.rs           Tool tests on a temporary directory
@@ -158,7 +164,7 @@ The settings are constants in `src/main.rs`:
 
 | Constant        | Meaning                                                        |
 |-----------------|----------------------------------------------------------------|
-| `SYSTEM_PROMPT` | Base persona of the agent (`"You are a coding assistant"`). |
+| `SYSTEM_PROMPT` | Base system prompt: how to work, verification, safety and communication rules. |
 | `CONTEXT_SIZE`  | Model context size in tokens (`32000`); pruning starts at 80%. |
 | `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
 | `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |

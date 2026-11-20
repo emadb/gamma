@@ -14,10 +14,18 @@ fn write_skill(dir: &TempDir, name: &str, content: &str) {
 }
 
 #[test]
-fn without_instructions_and_skills_the_prompt_is_the_base() {
+fn without_instructions_and_skills_the_prompt_is_base_and_environment() {
     let dir = TempDir::new("prompt-empty");
 
-    assert_eq!(build_system_prompt(BASE, dir.path()), BASE);
+    let prompt = build_system_prompt(BASE, dir.path());
+
+    assert!(prompt.starts_with(BASE), "{prompt}");
+    assert!(
+        prompt.contains(&format!("- Working directory: {}", dir.path().display())),
+        "{prompt}"
+    );
+    assert!(!prompt.contains("# Project instructions"), "{prompt}");
+    assert!(!prompt.contains("# Skills"), "{prompt}");
 }
 
 #[test]
@@ -77,7 +85,7 @@ fn skill_without_front_matter_is_skipped() {
 
     let prompt = build_system_prompt(BASE, dir.path());
 
-    assert_eq!(prompt, BASE);
+    assert!(!prompt.contains("# Skills"), "{prompt}");
 }
 
 #[test]

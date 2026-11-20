@@ -126,7 +126,7 @@ async fn text_reply_becomes_a_completion() {
 
     assert_eq!(completion.content, "hello");
     assert!(completion.tool_calls.is_empty());
-    assert_eq!(completion.total_tokens, 123);
+    assert_eq!(completion.total_tokens, Some(123));
 }
 
 #[tokio::test]

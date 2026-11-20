@@ -8,15 +8,12 @@ pub fn build_system_prompt(system_prompt: &str, root: &Path) -> String {
     let env = environment(root);
     let skills = load_skills(&root.join(".gamma/skills"));
 
-    let mut prompt = match std::fs::read_to_string(root.join(INSTRUCTION_FILE)) {
-        Ok(instructions) => format!(
-            "{system_prompt}\n\n\
-            {env}\n\n
-            # Project instructions ({INSTRUCTION_FILE})\n\n\
-            {instructions}\n\n"
-        ),
-        _ => system_prompt.to_string(),
-    };
+    let mut prompt = format!("{system_prompt}\n\n{env}");
+    if let Ok(instructions) = std::fs::read_to_string(root.join(INSTRUCTION_FILE)) {
+        prompt.push_str(&format!(
+            "\n\n# Project instructions ({INSTRUCTION_FILE})\n\n{instructions}\n\n"
+        ));
+    }
 
     if let Some(skills) = build_skills_prompt(&skills) {
         prompt.push_str("\n\n");
@@ -28,8 +25,14 @@ pub fn build_system_prompt(system_prompt: &str, root: &Path) -> String {
 
 fn environment(root: &Path) -> String {
     let run = |cmd: &str, args: &[&str]| -> Option<String> {
-        let out = std::process::Command::new(cmd).args(args).current_dir(root).output().ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        let out = std::process::Command::new(cmd)
+            .args(args)
+            .current_dir(root)
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
 
     let date = run("date", &["+%Y-%m-%d"]).unwrap_or_default();
