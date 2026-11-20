@@ -54,7 +54,10 @@ async fn edit_replaces_a_unique_snippet() {
     fs::write(&file, "alpha beta gamma").unwrap();
 
     let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    EditFile::new().execute(&args).await.unwrap();
+    EditFile::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     assert_eq!(fs::read_to_string(&file).unwrap(), "alpha delta gamma");
 }
@@ -66,7 +69,10 @@ async fn edit_rejects_an_ambiguous_snippet() {
     fs::write(&file, "beta beta").unwrap();
 
     let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    let error = EditFile::new().execute(&args).await.unwrap_err();
+    let error = EditFile::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap_err();
 
     assert!(error.to_string().contains("matched 2 times"), "{error}");
     assert_eq!(fs::read_to_string(&file).unwrap(), "beta beta");
@@ -79,7 +85,10 @@ async fn edit_rejects_a_missing_snippet() {
     fs::write(&file, "alpha").unwrap();
 
     let args = json!({ "path": file, "old_text": "beta", "new_text": "delta" }).to_string();
-    let error = EditFile::new().execute(&args).await.unwrap_err();
+    let error = EditFile::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap_err();
 
     assert!(error.to_string().contains("not found"), "{error}");
 }
@@ -222,7 +231,10 @@ async fn edit_reports_a_missing_file() {
     let file = dir.path().join("missing.txt");
 
     let args = json!({ "path": file, "old_text": "a", "new_text": "b" }).to_string();
-    let error = EditFile::new().execute(&args).await.unwrap_err();
+    let error = EditFile::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap_err();
 
     assert!(
         error.to_string().contains("Error while reading file"),
@@ -238,18 +250,47 @@ async fn grep_reports_file_line_and_text() {
     fs::write(&file, "fn one() {}\nfn two() {}\n").unwrap();
 
     let args = json!({ "pattern": "two", "path": dir.path() }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
-    assert_eq!(output, format!("{}:2:fn two() {{}}\n", file.display()));
+    assert_eq!(output, "a.rs:2:fn two() {}\n");
 }
 
+#[tokio::test]
+async fn shell_command_does_not_read_the_agent_stdin() {
+    let output = ShellCommand::new()
+        .execute(r#"{"command":"read x; echo got:[$x]"}"#)
+        .await
+        .unwrap();
+    assert!(output.contains("got:[]"), "{output}");
+}
+
+#[tokio::test]
+async fn file_tools_reject_paths_outside_the_root() {
+    let dir = TempDir::new("outside");
+    let tool = ReadFile::new(dir.path().to_path_buf());
+
+    for path in ["../x", "/etc/hosts", "a/../../x"] {
+        let args = json!({ "path": path }).to_string();
+        let error = tool.execute(&args).await.unwrap_err();
+        assert!(
+            error.to_string().contains("outside the project"),
+            "{path}: {error}"
+        );
+    }
+}
 #[tokio::test]
 async fn grep_matches_a_regular_expression() {
     let dir = TempDir::new("grep-regex");
     fs::write(dir.path().join("a.txt"), "id = 42\nname = x\nage = 7\n").unwrap();
 
     let args = json!({ "pattern": r"= \d+$", "path": dir.path() }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     assert_eq!(output.lines().count(), 2, "{output}");
     assert!(output.contains(":1:id = 42"), "{output}");
@@ -262,7 +303,10 @@ async fn grep_reports_no_matches() {
     fs::write(dir.path().join("a.txt"), "alpha\n").unwrap();
 
     let args = json!({ "pattern": "beta", "path": dir.path() }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     assert_eq!(output, "No matches found.");
 }
@@ -272,7 +316,10 @@ async fn grep_rejects_an_invalid_regex() {
     let dir = TempDir::new("grep-invalid");
 
     let args = json!({ "pattern": "(unclosed", "path": dir.path() }).to_string();
-    let error = Grep::new().execute(&args).await.unwrap_err();
+    let error = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap_err();
 
     assert!(error.to_string().contains("invalid regex"), "{error}");
 }
@@ -286,7 +333,10 @@ async fn grep_searches_only_inside_the_path() {
     fs::write(dir.path().join("outside/b.txt"), "needle\n").unwrap();
 
     let args = json!({ "pattern": "needle", "path": dir.path().join("inside") }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     assert!(output.contains("a.txt"), "{output}");
     assert!(!output.contains("b.txt"), "{output}");
@@ -301,7 +351,10 @@ async fn grep_skips_files_ignored_by_git() {
     fs::write(dir.path().join("ignored.txt"), "needle\n").unwrap();
 
     let args = json!({ "pattern": "needle", "path": dir.path() }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     assert!(output.contains("kept.txt"), "{output}");
     assert!(!output.contains("ignored.txt"), "{output}");
@@ -313,7 +366,10 @@ async fn grep_stops_after_200_matches() {
     fs::write(dir.path().join("a.txt"), "needle\n".repeat(300)).unwrap();
 
     let args = json!({ "pattern": "needle", "path": dir.path() }).to_string();
-    let output = Grep::new().execute(&args).await.unwrap();
+    let output = Grep::new(dir.path().to_path_buf())
+        .execute(&args)
+        .await
+        .unwrap();
 
     let lines: Vec<&str> = output.lines().collect();
     assert_eq!(lines.len(), 201);
@@ -340,9 +396,9 @@ async fn tools_reject_invalid_arguments() {
     let tools: Vec<Box<dyn Tool>> = vec![
         Box::new(Ls::new(root.clone())),
         Box::new(ReadFile::new(root.clone())),
-        Box::new(WriteFile::new(root)),
-        Box::new(EditFile::new()),
-        Box::new(Grep::new()),
+        Box::new(WriteFile::new(root.clone())),
+        Box::new(EditFile::new(root.clone())),
+        Box::new(Grep::new(root.clone())),
         Box::new(ShellCommand::new()),
     ];
 

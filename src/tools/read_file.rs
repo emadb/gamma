@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::tools::TypedTool;
+use crate::tools::{TypedTool, resolve};
 
 const MAX_LINES: usize = 2000;
 
@@ -39,7 +39,7 @@ impl TypedTool for ReadFile {
     type Args = ReadFileArgs;
 
     async fn run(&self, args: ReadFileArgs) -> anyhow::Result<String> {
-        let file_name = self.dir.join(&args.path);
+        let file_name = resolve(&self.dir, &args.path)?;
         if file_name.is_dir() {
             anyhow::bail!("'{}' is a directory", file_name.display())
         }

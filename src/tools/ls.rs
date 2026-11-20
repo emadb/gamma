@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::tools::TypedTool;
+use crate::tools::{TypedTool, resolve};
 
 const MAX_ENTRIES: usize = 500;
 
@@ -33,7 +33,7 @@ impl TypedTool for Ls {
     type Args = LsArgs;
 
     async fn run(&self, args: LsArgs) -> anyhow::Result<String> {
-        let target = self.root.join(&args.path);
+        let target = resolve(&self.root, &args.path)?;
         let entries: Vec<PathBuf> = fs::read_dir(&target)?
             .filter_map(Result::ok)
             .map(|e| e.path())

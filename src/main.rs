@@ -38,9 +38,9 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Ls::new(std::env::current_dir()?));
     tools.register(ReadFile::new(std::env::current_dir()?));
     tools.register(WriteFile::new(std::env::current_dir()?));
-    tools.register(Grep::new());
+    tools.register(Grep::new(std::env::current_dir()?));
     tools.register(ShellCommand::new());
-    tools.register(EditFile::new());
+    tools.register(EditFile::new(std::env::current_dir()?));
 
     let api_key = std::env::var("API_KEY").ok();
 

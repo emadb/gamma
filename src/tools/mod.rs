@@ -6,6 +6,8 @@ mod registry;
 mod shell_command;
 mod write_file;
 
+use std::path::{Component, Path, PathBuf};
+
 pub use edit_file::EditFile;
 pub use grep::Grep;
 pub use ls::Ls;
@@ -72,4 +74,23 @@ pub trait Tool: Send + Sync {
 pub struct ToolResult {
     pub id: String,
     pub content: String,
+}
+
+pub fn resolve(root: &Path, path: &str) -> anyhow::Result<PathBuf> {
+    let mut out = PathBuf::new();
+    for part in root.join(path).components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+
+    anyhow::ensure!(
+        out.starts_with(root),
+        "'{path}' is outside the project directory"
+    );
+    Ok(out)
 }

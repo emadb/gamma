@@ -46,16 +46,25 @@ impl TypedTool for ShellCommand {
             .env("TERM", "dumb")
             .env("NO_COLOR", "1")
             .process_group(0)
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
             .spawn()?;
 
         let limit = Duration::from_secs(60);
+        let pid = child.id();
 
         let output = match tokio::time::timeout(limit, child.wait_with_output()).await {
             Ok(result) => result.context("failed to wait for the command")?,
-            Err(_) => bail!("command timed out after {}s", limit.as_secs()),
+            Err(_) => {
+                if let Some(pid) = pid {
+                    let _ = std::process::Command::new("kill")
+                        .args(["-KILL", &format!("-{pid}")])
+                        .status();
+                }
+                bail!("command timed out after {}s", limit.as_secs())
+            },
         };
 
         Ok(format_output(&output))

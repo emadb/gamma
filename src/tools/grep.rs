@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use anyhow::Context;
 use async_trait::async_trait;
 use grep::{
@@ -8,7 +10,7 @@ use ignore::WalkBuilder;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::tools::TypedTool;
+use crate::tools::{TypedTool, resolve};
 
 const MAX_MATCHES: usize = 200;
 
@@ -20,17 +22,13 @@ pub struct GrepArgs {
     pattern: String,
 }
 
-pub struct Grep {}
-
-impl Grep {
-    pub fn new() -> Self {
-        Self {}
-    }
+pub struct Grep {
+    root: PathBuf,
 }
 
-impl Default for Grep {
-    fn default() -> Self {
-        Self::new()
+impl Grep {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root }
     }
 }
 
@@ -42,13 +40,13 @@ impl TypedTool for Grep {
     type Args = GrepArgs;
 
     async fn run(&self, args: GrepArgs) -> anyhow::Result<String> {
-        let path = args.path.as_deref().unwrap_or(".");
-        search(&args.pattern, path)
+        let path = resolve(&self.root, args.path.as_deref().unwrap_or("."))?;
+        search(&args.pattern, &path, &self.root)
     }
 }
 
 // taken from https://github.com/BurntSushi/ripgrep/blob/master/crates/grep/examples/simplegrep.rs
-fn search(pattern: &str, path: &str) -> anyhow::Result<String> {
+fn search(pattern: &str, path: &PathBuf, root: &PathBuf) -> anyhow::Result<String> {
     let matcher = RegexMatcher::new_line_matcher(pattern)
         .with_context(|| format!("invalid regex: {pattern}"))?;
 
@@ -72,7 +70,10 @@ fn search(pattern: &str, path: &str) -> anyhow::Result<String> {
             &matcher,
             file,
             UTF8(|line_number, line| {
-                results.push_str(&format!("{}:{line_number}:{line}", file.display()));
+                results.push_str(&format!(
+                    "{}:{line_number}:{line}",
+                    file.strip_prefix(root).unwrap_or(file).display()
+                ));
                 count += 1;
                 Ok(count < MAX_MATCHES)
             }),

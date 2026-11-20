@@ -1,10 +1,10 @@
-use std::fs;
+use std::{fs, path::PathBuf};
 
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::tools::TypedTool;
+use crate::tools::{TypedTool, resolve};
 
 #[derive(Deserialize, JsonSchema)]
 pub struct EditArgs {
@@ -16,17 +16,13 @@ pub struct EditArgs {
     new_text: String,
 }
 
-pub struct EditFile {}
-
-impl EditFile {
-    pub fn new() -> Self {
-        Self {}
-    }
+pub struct EditFile {
+    root: PathBuf,
 }
 
-impl Default for EditFile {
-    fn default() -> Self {
-        Self::new()
+impl EditFile {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root }
     }
 }
 
@@ -38,7 +34,8 @@ impl TypedTool for EditFile {
     type Args = EditArgs;
 
     async fn run(&self, args: EditArgs) -> anyhow::Result<String> {
-        let content: std::io::Result<String> = fs::read_to_string(&args.path);
+        let target = resolve(&self.root, &args.path)?;
+        let content: std::io::Result<String> = fs::read_to_string(&target);
         if let Err(err) = content {
             anyhow::bail!("Error while reading file {}: {}", args.path, err);
         }
@@ -54,7 +51,7 @@ impl TypedTool for EditFile {
             ),
             1 => {
                 let updated = content.replacen(&args.old_text, &args.new_text, 1);
-                fs::write(&args.path, updated)?;
+                fs::write(&target, updated)?;
                 Ok(format!("Successfully edited {}", args.path))
             }
             n => anyhow::bail!(

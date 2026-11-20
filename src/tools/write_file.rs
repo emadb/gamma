@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::tools::TypedTool;
+use crate::tools::{TypedTool, resolve};
 
 #[derive(Deserialize, JsonSchema)]
 pub struct WriteFileArgs {
@@ -34,7 +34,7 @@ impl TypedTool for WriteFile {
     type Args = WriteFileArgs;
 
     async fn run(&self, args: WriteFileArgs) -> anyhow::Result<String> {
-        let target = self.root.join(&args.path);
+        let target = resolve(&self.root, &args.path)?;
         if target.is_dir() {
             anyhow::bail!("'{}' is a directory", args.path);
         }
