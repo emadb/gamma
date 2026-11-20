@@ -108,7 +108,7 @@ async fn main() -> anyhow::Result<()> {
             "/quit" => break,
             "" => continue,
             "/compact" => agent.compact().await?,
-            "/yolo on" => {
+            "/yolo" => {
                 terminal.set_yolo_on();
                 terminal.info("[YOLO mode on]");
             }

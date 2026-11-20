@@ -51,7 +51,7 @@ impl UserChannel for TerminalChannel {
         print!(
             "{}",
             format!(
-                "Proceed with the execution of {} with these arguments: {}? [y/N]",
+                "\n\nProceed with the execution of {} with these arguments: {}? [y/N]",
                 call.name, call.arguments
             )
             .bold()

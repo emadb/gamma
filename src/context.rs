@@ -100,5 +100,6 @@ impl Context {
 
     pub fn restore(&mut self, history: Vec<Message>) {
         self.history = history;
+        self.update_tokens(None);
     }
 }
