@@ -4,6 +4,7 @@ mod ls;
 mod read_file;
 mod registry;
 mod shell_command;
+mod web_fetch;
 mod write_file;
 
 use std::path::{Component, Path, PathBuf};
@@ -14,6 +15,7 @@ pub use ls::Ls;
 pub use read_file::ReadFile;
 pub use registry::{ToolRegistry, ToolSpec};
 pub use shell_command::ShellCommand;
+pub use web_fetch::WebFetch;
 pub use write_file::WriteFile;
 
 use async_trait::async_trait;

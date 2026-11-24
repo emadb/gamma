@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crossterm::style::Stylize;
 use gamma::{
     Agent, Client, PromptHelper, SessionStore, TerminalChannel, build_system_prompt,
-    tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
+    tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WebFetch, WriteFile},
 };
 use rustyline::error::ReadlineError;
 
@@ -75,6 +75,7 @@ async fn main() -> anyhow::Result<()> {
     tools.register(Grep::new(cwd.clone()));
     tools.register(EditFile::new(cwd.clone()));
     tools.register(ShellCommand::new());
+    tools.register(WebFetch::new());
 
     let api_key = std::env::var("API_KEY").ok();
 

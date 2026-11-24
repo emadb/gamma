@@ -10,7 +10,6 @@ pub trait UserChannel: Send + Sync {
     fn print_token(&self, token: &str);
     fn print_tool(&self, output: &str);
     fn ask_permission(&self, call: &ToolCall) -> bool;
-
 }
 
 pub type Channel = Arc<dyn UserChannel>;
