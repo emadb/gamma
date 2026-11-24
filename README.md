@@ -33,9 +33,10 @@ git switch 04-context
 - **Colored terminal UI**: the `Γ` prompt, user input, info, errors and approval requests use distinct colors.
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
+- **Web pages**: `web_fetch` downloads a page (documentation, README, API reference); HTML is converted to Markdown, other content is returned as is.
 - **Shell execution**: run shell commands non-interactively (no stdin, no pager, no colors), with a 60-second timeout that kills the command and every process it started.
 - **Project sandbox**: the file tools resolve every path against the working directory and refuse paths that point outside it (for example `../secret.txt`).
-- **Approval before every write**: read-only tools (`list_files`, `read_file`, `grep`) run without asking. The agent asks for confirmation (`y/N`) before `write_file`, `edit_files` and `shell_command`. `/yolo on` skips the confirmation and approves every call until `/yolo off`.
+- **Approval before every write**: read-only tools (`list_files`, `read_file`, `grep`) run without asking. The agent asks for confirmation (`y/N`) before `write_file`, `edit_files`, `shell_command` and `web_fetch`. `/yolo on` skips the confirmation and approves every call until `/yolo off`.
 - **Environment**: the system prompt always includes an *Environment* section (working directory, platform, date, git branch and number of changed files).
 - **Project instructions**: if an `AGENTS.md` file exists in the working directory, its content is appended to the system prompt.
 - **Skills**: task-specific instructions loaded from `.gamma/skills/` (see [Skills](#skills)).
@@ -55,6 +56,7 @@ git switch 04-context
 - **HTTP**: Reqwest
 - **Serialization**: Serde / Schemars
 - **Search**: `grep` and `ignore` crates (the ripgrep libraries)
+- **HTML to Markdown**: `htmd`
 - **Streaming**: `reqwest-sse`, `tokio-stream`
 - **CLI**: Rustyline (line editing and history), Console, Crossterm (colors)
 - **Tests**: Wiremock (fake HTTP server)
@@ -112,8 +114,11 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 | `write_file`    | yes      | Create or overwrite a file, creating missing parent directories.        |
 | `edit_files`    | yes      | Replace an exact snippet of text; the snippet must be unique in the file. |
 | `shell_command` | yes      | Run a shell command (60-second timeout).                                 |
+| `web_fetch`     | yes      | Fetch an `http`/`https` URL (30-second timeout, at most 5 redirects). HTML is converted to Markdown, other content types are returned unchanged; HTTP errors are reported as errors. |
 
 The file tools take a `path` argument relative to the project root.
+
+`web_fetch` asks for approval because a request can send data out (for example a URL that contains a secret read from the project). It does not yet block local or private addresses (`localhost`, LAN hosts, cloud metadata endpoints), so check the URL before approving.
 
 ## Skills
 
@@ -151,6 +156,7 @@ src/
 tests/
   agent.rs           Agent loop, compact and session tests with a fake LLM
   tools.rs           Tool tests on a temporary directory
+  web_fetch.rs       web_fetch tests against a fake HTTP server (wiremock)
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
   system_prompt.rs   AGENTS.md and skills in the system prompt
   common/            Shared test helpers (temporary directory)
