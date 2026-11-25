@@ -45,7 +45,7 @@ impl TypedTool for Ls {
             .take(MAX_ENTRIES)
             .map(|p| {
                 let file = p.strip_prefix(&self.root).unwrap_or(p);
-                let icon = if p.is_dir() { "📁" } else { "📄" };
+                let icon = if p.is_dir() { "d" } else { "" };
                 format!("{icon} {}", file.display())
             })
             .collect();
