@@ -104,6 +104,23 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 | `/yolo off` | Ask for approval before every tool call again (the default).       |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
+### Multi-line input
+
+`Enter` sends the prompt. `Alt+Enter` (`Option+Enter` on macOS, with Option set to act as Meta/Esc+) and `Ctrl+J` insert a newline, so a prompt can be split into sections.
+
+Most terminals send the same byte for `Enter` and `Shift+Enter`, so Gamma cannot tell them apart by itself. To use `Shift+Enter` for a newline, map it in the terminal to send a line feed (`\n`, the same byte as `Ctrl+J`):
+
+| Terminal | Configuration |
+|----------|---------------|
+| iTerm2 | Settings → Profiles → Keys → Key Mappings → `+`: shortcut `Shift+Return`, action "Send Text with 'vim' Special Chars", text `\n` |
+| Ghostty | `keybind = shift+enter=text:\n` |
+| kitty | `map shift+enter send_text all \n` |
+| WezTerm | `{ key = "Enter", mods = "SHIFT", action = wezterm.action.SendString("\n") }` in `config.keys` |
+| Alacritty | `[keyboard]` `bindings = [{ key = "Enter", mods = "Shift", chars = "\n" }]` |
+| VS Code terminal | `keybindings.json`: `{ "key": "shift+enter", "command": "workbench.action.terminal.sendSequence", "args": { "text": "\n" }, "when": "terminalFocus" }` |
+
+macOS Terminal.app cannot remap `Shift+Enter`; use `Ctrl+J` or `Option+Enter` (Settings → Profiles → Keyboard → "Use Option as Meta key").
+
 ## Tools
 
 | Tool            | Approval | Description                                                              |

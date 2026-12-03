@@ -7,6 +7,7 @@ use gamma::{
     tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WebFetch, WriteFile},
 };
 use rustyline::error::ReadlineError;
+use rustyline::{Cmd, KeyCode, KeyEvent, Modifiers};
 
 const SYSTEM_PROMPT: &str = "
 You are Gamma, a coding agent running in the user's terminal. You help with software
@@ -92,6 +93,8 @@ async fn main() -> anyhow::Result<()> {
 
     let mut rl = rustyline::Editor::new()?;
     rl.set_helper(Some(PromptHelper));
+    rl.bind_sequence(KeyEvent(KeyCode::Enter, Modifiers::ALT), Cmd::Newline);
+    rl.bind_sequence(KeyEvent::ctrl('J'), Cmd::Newline);
 
     loop {
         let prompt = match rl.readline("Γ ") {
