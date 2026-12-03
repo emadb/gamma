@@ -44,12 +44,12 @@ in the project directory.
 const CONTEXT_SIZE: u32 = 32000;
 
 // AZURE
-const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
-const MODEL_NAME: &str = "gpt-5.6-sol";
+// const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
+// const MODEL_NAME: &str = "gpt-5.6-sol";
 
 // LOCAL
-// const LLM_URL: &str = "http://localhost:8080/v1/";
-// const MODEL_NAME: &str = "gemma-4";
+const LLM_URL: &str = "http://localhost:9931/v1/";
+const MODEL_NAME: &str = "inklink2";
 
 const SESSIONS_DIR: &str = ".gamma/sessions";
 
