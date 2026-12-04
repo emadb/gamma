@@ -42,16 +42,16 @@ in the project directory.
 - Be concise and lead with the result. Reference code as `path:line`.
 - At the end of a task, summarize what changed, how you verified it and what is left.
 ";
-const CONTEXT_SIZE: u32 = 32000;
 
 // AZURE
 // const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
 // const MODEL_NAME: &str = "gpt-5.6-sol";
 
 // LOCAL
-const LLM_URL: &str = "http://localhost:9931/v1/";
+const LLM_URL: &str = "http://localhost:8080/v1/";
 const MODEL_NAME: &str = "inklink2";
 
+const CONTEXT_SIZE: u32 = 32000;
 const SESSIONS_DIR: &str = ".gamma/sessions";
 
 #[tokio::main]
@@ -97,6 +97,7 @@ async fn main() -> anyhow::Result<()> {
     rl.bind_sequence(KeyEvent::ctrl('J'), Cmd::Newline);
 
     loop {
+        println!("");
         let prompt = match rl.readline("Γ ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
