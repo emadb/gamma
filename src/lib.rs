@@ -1,4 +1,5 @@
 mod agent;
+mod context;
 mod llm;
 mod message;
 mod openai;

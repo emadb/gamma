@@ -17,7 +17,7 @@ async fn main() -> anyhow::Result<()> {
 
     let terminal = TerminalChannel::new();
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
-    let agent = Agent::new(llm);
+    let mut agent = Agent::new(llm);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -36,13 +36,14 @@ async fn main() -> anyhow::Result<()> {
         match prompt.trim() {
             "/quit" => break,
             "" => continue,
-            prompt => chat(&agent, prompt, &terminal).await,
+            "/compact" => agent.compact().await?,
+            prompt => chat(&mut agent, prompt, &terminal).await,
         }
     }
     Ok(())
 }
 
-async fn chat(agent: &Agent, line: &str, terminal: &TerminalChannel) {
+async fn chat(agent: &mut Agent, line: &str, terminal: &TerminalChannel) {
     match agent.chat(line).await {
         Ok(reply) => println!("{reply}\n"),
         Err(e) => terminal.error(&format!("error: {e:#}")),

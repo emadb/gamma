@@ -1,6 +1,6 @@
 # Gamma
 
-Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI). Each prompt is answered on its own: the agent does not remember earlier turns yet.
+Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI) and keeps the conversation history across turns.
 
 ## Workshop
 
@@ -29,8 +29,8 @@ git switch 04-system-prompt
 
 ## Features
 
-- **Chat loop**: type a prompt, read the model's reply, repeat until `/quit`.
-- **Any OpenAI-compatible provider**: a local llama.cpp server or Azure OpenAI (with `API_KEY`).
+- **Conversation history**: every turn is sent with the previous ones, so the model remembers the conversation. A failed turn is removed from the history.
+- **`/compact`**: replaces the whole conversation with a model-written summary.
 
 ## Tech Stack
 
@@ -78,6 +78,7 @@ Type a question, for example "How do I read a file line by line in Rust?".
 
 | Command    | Description                                                        |
 |------------|--------------------------------------------------------------------|
+| `/compact` | Summarize the conversation and restart the context from the summary. |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
 ## Project Layout
@@ -86,11 +87,12 @@ Type a question, for example "How do I read a file line by line in Rust?".
 src/
   main.rs            CLI loop and commands
   user_channel.rs    Terminal output for error messages
-  agent.rs           Agent: sends the user prompt to the model
+  agent.rs           Agent: model calls and compact
+  context.rs         Conversation history
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible client (adapter)
 tests/
-  agent.rs           Agent tests with a fake LLM
+  agent.rs           Agent and compact tests with a fake LLM
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
 ```
 
@@ -115,11 +117,11 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: context
+## Next step: system prompt
 
-Today every prompt is sent alone, so the model forgets the previous turns. Keep the conversation:
+Today the model receives only the conversation. Tell it who it is, where it runs and how the project works:
 
-- a `Context` that holds the history: every user and assistant message (add the `assistant` role to `Message`);
-- send the whole history on every turn, and append the reply to it;
-- if a turn fails, remove its user message from the history;
-- a `/compact` command that asks the model to summarize the conversation and restarts the history from that summary.
+- add the `system` role to `Message`; the `Context` starts with the system message, and `/compact` keeps it in front of the summary;
+- build the system prompt from a base persona (`"You are a coding assistant"`) followed by an `# Environment` section: working directory, platform, date, and, inside a git repository, the current branch and the number of changed files;
+- if the working directory contains an `AGENTS.md` file, append its content under a `# Project instructions (AGENTS.md)` heading;
+- read `AGENTS.md` from a directory passed as a parameter, so tests can use a temporary directory.

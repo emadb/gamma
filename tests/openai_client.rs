@@ -44,14 +44,26 @@ async fn request_body(server: &MockServer) -> Value {
 #[tokio::test]
 async fn request_contains_messages_in_openai_format() {
     let server = server_replying(reply(&json!({ "role": "assistant", "content": "ok" }))).await;
-    send(&server, &user("hi")).await.unwrap();
+    let messages = vec![
+        Message::User {
+            content: "hi".to_string(),
+        },
+        Message::Assistant {
+            content: "hello".to_string(),
+        },
+    ];
+
+    send(&server, &messages).await.unwrap();
 
     let body = request_body(&server).await;
     assert_eq!(body["model"], "test-model");
     assert_eq!(body["stream"], false);
     assert_eq!(
         body["messages"],
-        json!([{ "role": "user", "content": "hi" }])
+        json!([
+            { "role": "user", "content": "hi" },
+            { "role": "assistant", "content": "hello" }
+        ])
     );
 }
 
