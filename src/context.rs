@@ -1,18 +1,26 @@
-use crate::message::Message;
+use crate::{
+    message::{Message, ToolCall},
+    tools::ToolResult,
+};
 
+const RECENTS_TO_KEEP: usize = 10;
 pub struct Context {
     history: Vec<Message>,
     system_prompt: String,
+    token_count: u32,
+    token_threshold: u32,
 }
 
 impl Context {
-    pub fn new(system_prompt: &str) -> Self {
+    pub fn new(system_prompt: &str, context_size: u32) -> Self {
         let system_prompt = system_prompt.to_string();
         Context {
             history: vec![Message::System {
                 content: system_prompt.clone(),
             }],
             system_prompt,
+            token_count: 0,
+            token_threshold: context_size * 4 / 5, // 80%
         }
     }
 
@@ -39,13 +47,44 @@ impl Context {
         });
     }
 
-    pub fn push_assistant(&mut self, content: String) {
-        self.history.push(Message::Assistant { content });
+    pub fn push_assistant(&mut self, content: String, tool_calls: Vec<ToolCall>) {
+        self.history.push(Message::Assistant {
+            content,
+            tool_calls,
+        });
+    }
+
+    pub fn push_tool(&mut self, tool_result: ToolResult) {
+        self.history.push(Message::Tool {
+            tool_call_id: tool_result.id,
+            content: tool_result.content,
+        });
+    }
+
+    pub fn update_tokens(&mut self, total_tokens: u32) {
+        self.token_count = total_tokens;
+    }
+
+    pub fn prune_tool_outputs(&mut self) {
+        if self.token_count <= self.token_threshold {
+            return;
+        }
+        let end = self.history.len().saturating_sub(RECENTS_TO_KEEP);
+
+        for msg in &mut self.history[..end] {
+            if let Message::Tool { content, .. } = msg {
+                *content = String::from(
+                    "[output removed to free up context: call the tool again if needed]",
+                );
+            }
+        }
     }
 
     pub fn reset(&mut self, summary: &str) {
         self.history.clear();
         self.push_system();
         self.push_user(summary);
+        let estimated = summary.len() as u32 / 4;
+        self.update_tokens(estimated);
     }
 }

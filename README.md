@@ -1,6 +1,6 @@
 # Gamma
 
-Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI) and keeps the conversation history across turns.
+Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI) and uses a set of tools to read, search and edit your codebase and to run shell commands.
 
 ## Workshop
 
@@ -29,17 +29,25 @@ git switch 04-system-prompt
 
 ## Features
 
+- **File system tools**: list, read, write and edit files.
+- **Search**: ripgrep-style search across the project (respects `.gitignore`).
+- **Shell execution**: run shell commands, with a 60-second timeout.
+- **Approval before every tool call**: the agent asks for confirmation (`y/N`) before executing any tool.
 - **System prompt**: a base persona plus an `# Environment` section (working directory, platform, date, git branch and number of changed files); if an `AGENTS.md` file exists in the working directory, its content is appended as project instructions.
-- **Conversation history**: every turn is sent with the previous ones, so the model remembers the conversation. A failed turn is removed from the history.
-- **`/compact`**: replaces the whole conversation with a model-written summary.
+- **Context management**:
+  - token usage is tracked after every model response;
+  - when usage exceeds 80% of the context size, old tool outputs are pruned (the 10 most recent messages are kept intact);
+  - `/compact` replaces the whole conversation with a model-written summary.
+- **Tool loop limit**: a single turn stops after 10 tool iterations; send another message to continue.
 
 ## Tech Stack
 
 - **Language**: Rust (edition 2024)
 - **Async runtime**: Tokio
 - **HTTP**: Reqwest
-- **Serialization**: Serde
-- **CLI**: Rustyline (line editing and history)
+- **Serialization**: Serde / Schemars
+- **Search**: `grep` and `ignore` crates (the ripgrep libraries)
+- **CLI**: Rustyline (line editing and history), Console
 - **Tests**: Wiremock (fake HTTP server)
 
 ## Getting Started
@@ -73,7 +81,7 @@ export API_KEY=<your-key>
 cargo run
 ```
 
-Type a question, for example "How do I read a file line by line in Rust?".
+Type a request, for example "List the files in the src directory" or "Add a new function to main.rs".
 
 ### Commands
 
@@ -82,19 +90,33 @@ Type a question, for example "How do I read a file line by line in Rust?".
 | `/compact` | Summarize the conversation and restart the context from the summary. |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
+## Tools
+
+| Tool            | Description                                                              |
+|-----------------|--------------------------------------------------------------------------|
+| `list_files`    | Tree-like listing of a directory, capped at 500 entries.                 |
+| `read_file`     | Read a file as numbered lines, capped at 2000 lines.                     |
+| `write_file`    | Create or overwrite a file.                                              |
+| `edit_files`    | Replace an exact snippet of text; the snippet must be unique in the file. |
+| `grep`          | Search a string or regular expression across files.                     |
+| `shell_command` | Run a shell command (60-second timeout).                                 |
+
 ## Project Layout
 
 ```
 src/
   main.rs            CLI loop and commands
-  user_channel.rs    Terminal output for error messages
-  agent.rs           Agent: model calls and compact
-  context.rs         Conversation history
+  user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
+                     tool approval prompt, info and error messages
+  agent.rs           Agent loop: model calls, tool execution, compact
+  context.rs         Conversation history, token tracking, pruning
   system_prompt.rs   System prompt built from AGENTS.md
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible client (adapter)
+  tools/             Tool trait, registry and tool implementations
 tests/
-  agent.rs           Agent and compact tests with a fake LLM
+  agent.rs           Agent loop and compact tests with a fake LLM
+  tools.rs           Tool tests on a temporary directory
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
   system_prompt.rs   AGENTS.md in the system prompt
   common/            Shared test helpers (temporary directory)
@@ -109,6 +131,7 @@ The settings are constants in `src/main.rs`:
 | Constant        | Meaning                                                        |
 |-----------------|----------------------------------------------------------------|
 | `SYSTEM_PROMPT` | Base persona of the agent (`"You are a coding assistant"`). |
+| `CONTEXT_SIZE`  | Model context size in tokens (`32000`); pruning starts at 80%. |
 | `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
 | `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |
 
@@ -124,13 +147,10 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: tools
+## Next step: sessions
 
-Today the model can only talk. Give it tools to work on the codebase:
+When the agent exits, the conversation is lost. Save it and let the user restore it:
 
-- a `Tool` trait (name, description, JSON schema of the arguments, `execute`) and a `ToolRegistry`;
-- the tools `list_files`, `read_file`, `write_file`, `edit_files`, `grep` and `shell_command` (60-second timeout);
-- send the tool specs in the request and parse the `tool_calls` of the reply; add the `tool` role to `Message`;
-- the agent loop: while the model asks for tools, run them and send the outputs back, stopping after 10 iterations;
-- ask the user for approval (`y/N`) before every tool call, through a `UserChannel` trait; `/yolo on` and `/yolo off` skip the approval;
-- track the tokens used (`usage.total_tokens`) and, above 80% of the context size, replace old tool outputs with a short notice.
+- after every turn, write the whole history as JSON to `.gamma/sessions/session-<unix timestamp>.json` (derive `Serialize`/`Deserialize` on `Message` and `ToolCall`);
+- add a `/resume` command that loads the most recent session file and replaces the current history with it;
+- keep the sessions directory injectable, so tests can use a temporary directory instead of the repo's `.gamma/`.

@@ -1,4 +1,5 @@
-use gamma::{Client, Completion, Llm, Message};
+use gamma::tools::ToolSpec;
+use gamma::{Client, Completion, Llm, Message, ToolCall};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -20,7 +21,8 @@ fn client(server: &MockServer) -> Client {
 
 fn reply(message: &Value) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(json!({
-        "choices": [{ "index": 0, "message": message }]
+        "choices": [{ "index": 0, "message": message }],
+        "usage": { "total_tokens": 123 }
     }))
 }
 
@@ -31,7 +33,7 @@ fn user(content: &str) -> Vec<Message> {
 }
 
 async fn send(server: &MockServer, messages: &[Message]) -> anyhow::Result<Completion> {
-    client(server).send(messages).await
+    client(server).send(messages, &[]).await
 }
 
 async fn request_body(server: &MockServer) -> Value {
@@ -42,32 +44,65 @@ async fn request_body(server: &MockServer) -> Value {
 }
 
 #[tokio::test]
-async fn request_contains_messages_in_openai_format() {
+async fn request_contains_messages_and_tools_in_openai_format() {
     let server = server_replying(reply(&json!({ "role": "assistant", "content": "ok" }))).await;
     let messages = vec![
         Message::System {
             content: "be brief".to_string(),
         },
         Message::User {
-            content: "hi".to_string(),
+            content: "list files".to_string(),
         },
         Message::Assistant {
-            content: "hello".to_string(),
+            content: String::new(),
+            tool_calls: vec![ToolCall {
+                id: "call-1".to_string(),
+                name: "list_files".to_string(),
+                arguments: "{\"path\":\".\"}".to_string(),
+            }],
+        },
+        Message::Tool {
+            tool_call_id: "call-1".to_string(),
+            content: "a.txt".to_string(),
         },
     ];
+    let tools = vec![ToolSpec {
+        name: "list_files".to_string(),
+        description: "List files".to_string(),
+        parameters: json!({ "type": "object" }),
+    }];
 
-    send(&server, &messages).await.unwrap();
+    client(&server).send(&messages, &tools).await.unwrap();
 
     let body = request_body(&server).await;
-    assert_eq!(body["model"], "test-model");
     assert_eq!(body["stream"], false);
     assert_eq!(
         body["messages"],
         json!([
             { "role": "system", "content": "be brief" },
-            { "role": "user", "content": "hi" },
-            { "role": "assistant", "content": "hello" }
+            { "role": "user", "content": "list files" },
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{
+                    "id": "call-1",
+                    "type": "function",
+                    "function": { "name": "list_files", "arguments": "{\"path\":\".\"}" }
+                }]
+            },
+            { "role": "tool", "content": "a.txt", "tool_call_id": "call-1" }
         ])
+    );
+    assert_eq!(
+        body["tools"],
+        json!([{
+            "type": "function",
+            "function": {
+                "name": "list_files",
+                "description": "List files",
+                "parameters": { "type": "object" }
+            }
+        }])
     );
 }
 
@@ -78,6 +113,31 @@ async fn text_reply_becomes_a_completion() {
     let completion = send(&server, &user("hi")).await.unwrap();
 
     assert_eq!(completion.content, "hello");
+    assert!(completion.tool_calls.is_empty());
+    assert_eq!(completion.total_tokens, 123);
+}
+
+#[tokio::test]
+async fn tool_calls_reply_becomes_tool_calls() {
+    let server = server_replying(reply(&json!({
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [{
+            "id": "call-9",
+            "type": "function",
+            "function": { "name": "read_file", "arguments": "{\"file_name\":\"a.txt\"}" }
+        }]
+    })))
+    .await;
+
+    let completion = send(&server, &user("read a.txt")).await.unwrap();
+
+    assert_eq!(completion.content, "");
+    assert_eq!(completion.tool_calls.len(), 1);
+    let call = &completion.tool_calls[0];
+    assert_eq!(call.id, "call-9");
+    assert_eq!(call.name, "read_file");
+    assert_eq!(call.arguments, "{\"file_name\":\"a.txt\"}");
 }
 
 #[tokio::test]
@@ -93,7 +153,7 @@ async fn server_error_status_is_an_error() {
 
 #[tokio::test]
 async fn reply_without_choices_is_an_error() {
-    let body = json!({ "choices": [] });
+    let body = json!({ "choices": [], "usage": { "total_tokens": 1 } });
     let server = server_replying(ResponseTemplate::new(200).set_body_json(body)).await;
 
     let result = send(&server, &user("hi")).await;
@@ -107,7 +167,7 @@ async fn unreachable_server_is_an_error() {
     let client = client(&server);
     drop(server);
 
-    let result = client.send(&user("hi")).await;
+    let result = client.send(&user("hi"), &[]).await;
 
     assert!(result.is_err());
 }

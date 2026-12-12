@@ -1,9 +1,14 @@
 use std::path::Path;
+use std::sync::Arc;
 
-use gamma::{Agent, Client, TerminalChannel, build_system_prompt};
+use gamma::{
+    Agent, Client, TerminalChannel, build_system_prompt,
+    tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
+};
 use rustyline::error::ReadlineError;
 
 const SYSTEM_PROMPT: &str = "You are a coding assistant";
+const CONTEXT_SIZE: u32 = 32000;
 
 // AZURE
 // const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
@@ -19,11 +24,19 @@ async fn main() -> anyhow::Result<()> {
 
     let system_prompt = build_system_prompt(SYSTEM_PROMPT, Path::new("."));
 
+    let mut tools = ToolRegistry::new();
+    tools.register(Ls::new(std::env::current_dir()?));
+    tools.register(ReadFile::new(std::env::current_dir()?));
+    tools.register(WriteFile::new(std::env::current_dir()?));
+    tools.register(Grep::new());
+    tools.register(ShellCommand::new());
+    tools.register(Edit::new());
+
     let api_key = std::env::var("API_KEY").ok();
 
-    let terminal = TerminalChannel::new();
+    let terminal = Arc::new(TerminalChannel::new());
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
-    let mut agent = Agent::new(llm, &system_prompt);
+    let mut agent = Agent::new(llm, terminal.clone(), &system_prompt, tools, CONTEXT_SIZE);
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -43,13 +56,21 @@ async fn main() -> anyhow::Result<()> {
             "/quit" => break,
             "" => continue,
             "/compact" => agent.compact().await?,
+            "/yolo on" => {
+                terminal.set_yolo_on();
+                terminal.info("[YOLO mode on]");
+            }
+            "/yolo off" => {
+                terminal.set_yolo_off();
+                terminal.info("[YOLO mode off]");
+            }
             prompt => chat(&mut agent, prompt, &terminal).await,
         }
     }
     Ok(())
 }
 
-async fn chat(agent: &mut Agent, line: &str, terminal: &TerminalChannel) {
+async fn chat(agent: &mut Agent, line: &str, terminal: &Arc<TerminalChannel>) {
     match agent.chat(line).await {
         Ok(reply) => println!("{reply}\n"),
         Err(e) => terminal.error(&format!("error: {e:#}")),

@@ -1,9 +1,12 @@
 use crate::{
     context::Context,
     llm::Llm,
-    message::{Completion, Message},
+    message::{Completion, Message, ToolCall},
+    tools::{ToolRegistry, ToolResult},
+    user_channel::Channel,
 };
 
+const MAX_ITERATIONS: u8 = 10;
 const SUMMARY_PROMPT: &str = "\
     Summarize the work done so far in this conversation, so that you can continue \
     the work starting from this summary alone. Include:
@@ -17,13 +20,23 @@ const SUMMARY_PROMPT: &str = "\
 pub struct Agent {
     context: Context,
     llm: Box<dyn Llm>,
+    tools: ToolRegistry,
+    user_channel: Channel,
 }
 
 impl Agent {
-    pub fn new(llm: Box<dyn Llm>, system_prompt: &str) -> Self {
+    pub fn new(
+        llm: Box<dyn Llm>,
+        user_channel: Channel,
+        system_prompt: &str,
+        tools: ToolRegistry,
+        context_size: u32,
+    ) -> Self {
         Self {
-            context: Context::new(system_prompt),
+            context: Context::new(system_prompt, context_size),
             llm,
+            tools,
+            user_channel,
         }
     }
 
@@ -42,16 +55,66 @@ impl Agent {
         messages.push(Message::User {
             content: SUMMARY_PROMPT.to_string(),
         });
-        let completion = self.llm.send(&messages).await?;
+        let completion = self.llm.send(&messages, &[]).await?;
         self.context.reset(completion.content.as_str());
 
         Ok(())
     }
 
     async fn run_turn(&mut self) -> anyhow::Result<String> {
-        let Completion { content } = self.llm.send(self.context.messages()).await?;
-        self.context.push_assistant(content.clone());
+        for _ in 0..MAX_ITERATIONS {
+            self.context.prune_tool_outputs();
 
-        Ok(content)
+            let Completion {
+                content,
+                tool_calls,
+                total_tokens,
+            } = self
+                .llm
+                .send(self.context.messages(), &self.tools.specs())
+                .await?;
+
+            self.context.update_tokens(total_tokens);
+            self.context
+                .push_assistant(content.clone(), tool_calls.clone());
+
+            if tool_calls.is_empty() {
+                return Ok(content);
+            }
+
+            for t in tool_calls {
+                let result = self.execute_tool(&t).await;
+                self.context.push_tool(result);
+            }
+        }
+        Ok(format!(
+            "[stopped after {MAX_ITERATIONS} tool iterations, send a message to continue]"
+        ))
+    }
+
+    async fn execute_tool(&self, tool_call: &ToolCall) -> ToolResult {
+        let Some(tool) = self.tools.get(&tool_call.name) else {
+            return ToolResult {
+                id: tool_call.id.clone(),
+                content: format!("Unknown tool: {}", tool_call.name),
+            };
+        };
+        if !self.user_channel.ask_permission(tool_call) {
+            return ToolResult {
+                id: tool_call.id.clone(),
+                content: String::from("User has blocked the execution"),
+            };
+        }
+
+        match tool.execute(&tool_call.arguments).await {
+            Ok(content) => ToolResult {
+                id: tool_call.id.clone(),
+                content,
+            },
+            Err(e) => ToolResult {
+                id: tool_call.id.clone(),
+                content: format!("{e:#}"),
+            },
+        }
     }
 }
