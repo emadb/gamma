@@ -1,6 +1,5 @@
-use std::io::Write;
-
 use gamma::{Agent, Client, TerminalChannel};
+use rustyline::error::ReadlineError;
 
 // AZURE
 // const LLM_URL: &str = "https://ema-ai-playground-resource.openai.azure.com/openai/v1/";
@@ -20,14 +19,26 @@ async fn main() -> anyhow::Result<()> {
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
     let agent = Agent::new(llm);
 
-    print!("Γ ");
-    std::io::stdout().flush()?;
+    let mut rl = rustyline::DefaultEditor::new()?;
 
-    let mut prompt = String::new();
-    std::io::stdin().read_line(&mut prompt)?;
-    println!();
+    loop {
+        let prompt = match rl.readline("Γ ") {
+            Ok(line) => line,
+            Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
+            Err(e) => {
+                terminal.error(&format!("Error: {e}"));
+                break;
+            }
+        };
+        let _ = rl.add_history_entry(prompt.as_str());
+        println!();
 
-    chat(&agent, prompt.trim(), &terminal).await;
+        match prompt.trim() {
+            "/quit" => break,
+            "" => continue,
+            prompt => chat(&agent, prompt, &terminal).await,
+        }
+    }
     Ok(())
 }
 

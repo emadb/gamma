@@ -1,6 +1,6 @@
 # Gamma
 
-Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI). It reads one prompt, prints the model's reply and exits.
+Gamma is an AI coding agent for the terminal. It talks to an OpenAI-compatible API (for example a local LLM served by llama.cpp or Ollama, OpenAI's official API, or Azure OpenAI). Each prompt is answered on its own: the agent does not remember earlier turns yet.
 
 ## Workshop
 
@@ -29,7 +29,7 @@ git switch 04-system-prompt
 
 ## Features
 
-- **Single prompt**: type a prompt, read the model's reply.
+- **Chat loop**: type a prompt, read the model's reply, repeat until `/quit`.
 - **Any OpenAI-compatible provider**: a local llama.cpp server or Azure OpenAI (with `API_KEY`).
 
 ## Tech Stack
@@ -38,6 +38,7 @@ git switch 04-system-prompt
 - **Async runtime**: Tokio
 - **HTTP**: Reqwest
 - **Serialization**: Serde
+- **CLI**: Rustyline (line editing and history)
 - **Tests**: Wiremock (fake HTTP server)
 
 ## Getting Started
@@ -71,13 +72,19 @@ export API_KEY=<your-key>
 cargo run
 ```
 
-Type a question, for example "How do I read a file line by line in Rust?". Gamma prints the reply and exits.
+Type a question, for example "How do I read a file line by line in Rust?".
+
+### Commands
+
+| Command    | Description                                                        |
+|------------|--------------------------------------------------------------------|
+| `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
 
 ## Project Layout
 
 ```
 src/
-  main.rs            Reads the prompt and prints the reply
+  main.rs            CLI loop and commands
   user_channel.rs    Terminal output for error messages
   agent.rs           Agent: sends the user prompt to the model
   llm.rs             `Llm` trait (port to the model provider)
@@ -108,10 +115,11 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: the loop
+## Next step: context
 
-Today Gamma answers one prompt and exits. Turn it into a REPL:
+Today every prompt is sent alone, so the model forgets the previous turns. Keep the conversation:
 
-- read the prompt with `rustyline` (line editing and history), showing a `Γ ` prompt;
-- repeat: read a line, send it, print the reply;
-- skip empty lines; exit on `/quit`, `Ctrl+C` or `Ctrl+D`.
+- a `Context` that holds the history: every user and assistant message (add the `assistant` role to `Message`);
+- send the whole history on every turn, and append the reply to it;
+- if a turn fails, remove its user message from the history;
+- a `/compact` command that asks the model to summarize the conversation and restarts the history from that summary.
