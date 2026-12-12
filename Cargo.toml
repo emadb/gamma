@@ -12,6 +12,7 @@ ptr_arg = "warn"
 anyhow = "1.0.104"
 async-trait = "0.1.92"
 console = "0.16.6"
+crossterm = "0.29.0"
 grep = "0.4.1"
 ignore = "0.4.34"
 reqwest = { version = "0.13.5", features = ["json"] }

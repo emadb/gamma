@@ -1,5 +1,6 @@
 mod agent;
 mod context;
+mod highlighter;
 mod llm;
 mod message;
 mod openai;
@@ -10,6 +11,7 @@ pub mod tools;
 mod user_channel;
 
 pub use agent::Agent;
+pub use highlighter::PromptHelper;
 pub use llm::Llm;
 pub use message::{Completion, Message, ToolCall};
 pub use openai::client::Client;

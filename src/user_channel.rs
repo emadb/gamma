@@ -2,6 +2,8 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crossterm::style::Stylize;
+
 use crate::message::ToolCall;
 
 pub trait UserChannel: Send + Sync {
@@ -21,10 +23,10 @@ impl TerminalChannel {
         Self::default()
     }
     pub fn info(&self, msg: &str) {
-        println!("{msg}");
+        println!("{}", msg.cyan());
     }
     pub fn error(&self, msg: &str) {
-        eprintln!("{msg}");
+        eprintln!("{}", msg.red());
     }
     pub fn set_yolo_on(&self) {
         self.yolo_on.store(true, Ordering::Relaxed);
@@ -47,8 +49,13 @@ impl UserChannel for TerminalChannel {
 
         let term = console::Term::stdout();
         print!(
-            "Proceed with the execution of {} with these arguments: {}? [y/N]",
-            call.name, call.arguments
+            "{}",
+            format!(
+                "Proceed with the execution of {} with these arguments: {}? [y/N]",
+                call.name, call.arguments
+            )
+            .bold()
+            .yellow()
         );
         let _ = std::io::stdout().flush();
 

@@ -30,6 +30,7 @@ git switch 04-system-prompt
 ## Features
 
 - **Streaming**: the model's answer is printed token by token as it arrives (server-sent events).
+- **Colored terminal UI**: the `Γ` prompt, user input, info, errors and approval requests use distinct colors.
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
 - **Shell execution**: run shell commands, with a 60-second timeout.
@@ -51,7 +52,7 @@ git switch 04-system-prompt
 - **Serialization**: Serde / Schemars
 - **Search**: `grep` and `ignore` crates (the ripgrep libraries)
 - **Streaming**: `reqwest-sse`, `tokio-stream`
-- **CLI**: Rustyline (line editing and history), Console
+- **CLI**: Rustyline (line editing and history), Console, Crossterm (colors)
 - **Tests**: Wiremock (fake HTTP server)
 
 ## Getting Started
@@ -128,6 +129,7 @@ src/
   main.rs            CLI loop and commands
   user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
                      streamed tokens, tool approval prompt, info and error messages
+  highlighter.rs     Rustyline helper that colors the prompt and the input line
   agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
   session_store.rs   Session persistence in .gamma/sessions/
@@ -169,12 +171,3 @@ The settings are constants in `src/main.rs`:
 ```bash
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
-
-## Next step: colors
-
-Make the terminal easier to read with distinct colors (the `crossterm` crate, `Stylize` trait):
-
-- the greeting in bold magenta;
-- the `Γ` prompt in bold cyan and the text typed by the user in green, with a Rustyline `Highlighter` helper;
-- info messages in cyan and errors in red (`TerminalChannel::info` / `error`);
-- the tool approval request in bold yellow.
