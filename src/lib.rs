@@ -4,6 +4,7 @@ mod llm;
 mod message;
 mod openai;
 mod session_store;
+mod skills;
 mod system_prompt;
 pub mod tools;
 mod user_channel;

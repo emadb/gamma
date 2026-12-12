@@ -35,6 +35,7 @@ git switch 04-system-prompt
 - **Shell execution**: run shell commands, with a 60-second timeout.
 - **Approval before every tool call**: the agent asks for confirmation (`y/N`) before executing any tool.
 - **System prompt**: a base persona plus an `# Environment` section (working directory, platform, date, git branch and number of changed files); if an `AGENTS.md` file exists in the working directory, its content is appended as project instructions.
+- **Skills**: task-specific instructions loaded from `.gamma/skills/` (see [Skills](#skills)).
 - **Context management**:
   - token usage is tracked after every model response;
   - when usage exceeds 80% of the context size, old tool outputs are pruned (the 10 most recent messages are kept intact);
@@ -105,6 +106,21 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 | `grep`          | Search a string or regular expression across files.                     |
 | `shell_command` | Run a shell command (60-second timeout).                                 |
 
+## Skills
+
+A skill is a directory under `.gamma/skills/` that contains a `SKILL.md` file with a YAML front matter:
+
+```markdown
+---
+name: code-review
+description: Review the changes since a fixed point ...
+---
+
+Instructions for the task...
+```
+
+At startup Gamma lists every skill's name, description and path in the system prompt. When a request matches a skill's description, the model reads the `SKILL.md` with `read_file` and follows it. Files referenced inside a skill are relative to the skill's directory.
+
 ## Project Layout
 
 ```
@@ -115,7 +131,8 @@ src/
   agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
   session_store.rs   Session persistence in .gamma/sessions/
-  system_prompt.rs   System prompt built from AGENTS.md
+  system_prompt.rs   System prompt built from AGENTS.md and skills
+  skills.rs          SKILL.md discovery and parsing
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible streaming client (adapter)
   tools/             Tool trait, registry and tool implementations
@@ -123,11 +140,11 @@ tests/
   agent.rs           Agent loop, compact and session tests with a fake LLM
   tools.rs           Tool tests on a temporary directory
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
-  system_prompt.rs   AGENTS.md in the system prompt
+  system_prompt.rs   AGENTS.md and skills in the system prompt
   common/            Shared test helpers (temporary directory)
 ```
 
-Tests never touch the repo's `.gamma/` directory: sessions and `AGENTS.md` are read from a temporary directory passed to `SessionStore::new` and `build_system_prompt`.
+Tests never touch the repo's `.gamma/` directory: sessions, `AGENTS.md` and skills are read from a temporary directory passed to `SessionStore::new` and `build_system_prompt`.
 
 ## Configuration
 
@@ -153,19 +170,11 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: skills
+## Next step: colors
 
-A skill is a directory under `.gamma/skills/` that contains a `SKILL.md` file with a YAML front matter:
+Make the terminal easier to read with distinct colors (the `crossterm` crate, `Stylize` trait):
 
-```markdown
----
-name: code-review
-description: Review the changes since a fixed point ...
----
-
-Instructions for the task...
-```
-
-- At startup, find every `.gamma/skills/*/SKILL.md` and read `name` and `description` from its front matter; skip files without one.
-- Append a `# Skills` section to the system prompt that lists each skill's name, description and path, and tells the model to read the `SKILL.md` with `read_file` when a task matches.
-- The skill body is not loaded into the prompt: the model reads it only when needed.
+- the greeting in bold magenta;
+- the `Γ` prompt in bold cyan and the text typed by the user in green, with a Rustyline `Highlighter` helper;
+- info messages in cyan and errors in red (`TerminalChannel::info` / `error`);
+- the tool approval request in bold yellow.
