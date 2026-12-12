@@ -10,22 +10,22 @@ This repository is the base of a workshop where you build a coding agent from sc
 |--------|---------------|
 | `01-chat` | One prompt in, one reply out, through an OpenAI-compatible API |
 | `02-loop` | The REPL loop |
-| `03-system-prompt` | System prompt and `AGENTS.md` project instructions |
-| `04-context` | Conversation history and `/compact` |
+| `03-context` | Conversation history and `/compact` |
+| `04-system-prompt` | System prompt with the environment and `AGENTS.md` project instructions |
 | `05-tools` | Tools, approval, the agent loop, token tracking and pruning |
 | `06-session` | Sessions saved after every turn, `/resume` |
 | `07-stream` | Token streaming |
 | `08-skill` | Skills |
-| `09-colors` | Colored terminal UI (same code as `main`) |
+| `09-colors` | Colored terminal UI |
 
 If you fall behind, save your work and switch to the branch of the last completed step:
 
 ```bash
 git switch -c my-work        # keep your changes on a branch of your own (or: git stash)
-git switch 04-context
+git switch 04-system-prompt
 ```
 
-`git diff 03-system-prompt 04-context` shows exactly what a step adds. On each step branch, the "Next step" section at the end of the README describes the exercise for the following step. `09-colors` is the last step, so `main` has no "Next step" section.
+`git diff 03-context 04-system-prompt` shows exactly what a step adds. On each step branch, the "Next step" section at the end of the README describes the exercise for the following step. `09-colors` is the last step; `main` continues beyond it with features that the steps do not cover, so it has no "Next step" section.
 
 ## Features
 
