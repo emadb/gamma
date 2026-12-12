@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use gamma::{Agent, Completion, Llm, Message};
 
+const SYSTEM_PROMPT: &str = "system prompt";
+
 #[derive(Clone, Default)]
 struct FakeLlm {
     replies: Arc<Mutex<VecDeque<anyhow::Result<Completion>>>>,
@@ -47,13 +49,14 @@ fn text(content: &str) -> anyhow::Result<Completion> {
 }
 
 fn agent(llm: &FakeLlm) -> Agent {
-    Agent::new(Box::new(llm.clone()))
+    Agent::new(Box::new(llm.clone()), SYSTEM_PROMPT)
 }
 
 fn roles(messages: &[Message]) -> Vec<&'static str> {
     messages
         .iter()
         .map(|m| match m {
+            Message::System { .. } => "system",
             Message::User { .. } => "user",
             Message::Assistant { .. } => "assistant",
         })
@@ -71,8 +74,9 @@ async fn reply_is_returned() {
     assert_eq!(llm.request_count(), 1);
 
     let messages = llm.messages(0);
-    assert_eq!(roles(&messages), ["user"]);
-    assert_eq!(messages[0].content(), "hi");
+    assert_eq!(roles(&messages), ["system", "user"]);
+    assert_eq!(messages[0].content(), SYSTEM_PROMPT);
+    assert_eq!(messages[1].content(), "hi");
 }
 
 #[tokio::test]
@@ -84,9 +88,9 @@ async fn second_turn_sees_the_first_one() {
     agent.chat("how are you?").await.unwrap();
 
     let messages = llm.messages(1);
-    assert_eq!(roles(&messages), ["user", "assistant", "user"]);
-    assert_eq!(messages[1].content(), "hello");
-    assert_eq!(messages[2].content(), "how are you?");
+    assert_eq!(roles(&messages), ["system", "user", "assistant", "user"]);
+    assert_eq!(messages[2].content(), "hello");
+    assert_eq!(messages[3].content(), "how are you?");
 }
 
 #[tokio::test]
@@ -100,8 +104,8 @@ async fn failed_turn_is_removed_from_the_history() {
     agent.chat("second").await.unwrap();
 
     let messages = llm.messages(1);
-    assert_eq!(roles(&messages), ["user"]);
-    assert_eq!(messages[0].content(), "second");
+    assert_eq!(roles(&messages), ["system", "user"]);
+    assert_eq!(messages[1].content(), "second");
 }
 
 #[tokio::test]
@@ -112,14 +116,18 @@ async fn compact_replaces_the_history_with_the_summary() {
     agent.chat("hi").await.unwrap();
     agent.compact().await.unwrap();
 
-    assert_eq!(roles(&llm.messages(1)), ["user", "assistant", "user"]);
+    assert_eq!(
+        roles(&llm.messages(1)),
+        ["system", "user", "assistant", "user"]
+    );
 
     agent.chat("next").await.unwrap();
 
     let messages = llm.messages(2);
-    assert_eq!(roles(&messages), ["user", "user"]);
-    assert_eq!(messages[0].content(), "the summary");
-    assert_eq!(messages[1].content(), "next");
+    assert_eq!(roles(&messages), ["system", "user", "user"]);
+    assert_eq!(messages[0].content(), SYSTEM_PROMPT);
+    assert_eq!(messages[1].content(), "the summary");
+    assert_eq!(messages[2].content(), "next");
 }
 
 #[tokio::test]
@@ -135,5 +143,8 @@ async fn failed_compact_keeps_the_history() {
     agent.compact().await.unwrap_err();
     agent.chat("next").await.unwrap();
 
-    assert_eq!(roles(&llm.messages(2)), ["user", "assistant", "user"]);
+    assert_eq!(
+        roles(&llm.messages(2)),
+        ["system", "user", "assistant", "user"]
+    );
 }

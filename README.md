@@ -29,6 +29,7 @@ git switch 04-system-prompt
 
 ## Features
 
+- **System prompt**: a base persona plus an `# Environment` section (working directory, platform, date, git branch and number of changed files); if an `AGENTS.md` file exists in the working directory, its content is appended as project instructions.
 - **Conversation history**: every turn is sent with the previous ones, so the model remembers the conversation. A failed turn is removed from the history.
 - **`/compact`**: replaces the whole conversation with a model-written summary.
 
@@ -89,12 +90,17 @@ src/
   user_channel.rs    Terminal output for error messages
   agent.rs           Agent: model calls and compact
   context.rs         Conversation history
+  system_prompt.rs   System prompt built from AGENTS.md
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible client (adapter)
 tests/
   agent.rs           Agent and compact tests with a fake LLM
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
+  system_prompt.rs   AGENTS.md in the system prompt
+  common/            Shared test helpers (temporary directory)
 ```
+
+Tests never touch the repo's files: `AGENTS.md` is read from a temporary directory passed to `build_system_prompt`.
 
 ## Configuration
 
@@ -102,6 +108,7 @@ The settings are constants in `src/main.rs`:
 
 | Constant        | Meaning                                                        |
 |-----------------|----------------------------------------------------------------|
+| `SYSTEM_PROMPT` | Base persona of the agent (`"You are a coding assistant"`). |
 | `LLM_URL`       | Base URL of the OpenAI-compatible API, ending with `/v1/`.     |
 | `MODEL_NAME`    | Model (or Azure deployment) name sent in every request.        |
 
@@ -117,11 +124,13 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: system prompt
+## Next step: tools
 
-Today the model receives only the conversation. Tell it who it is, where it runs and how the project works:
+Today the model can only talk. Give it tools to work on the codebase:
 
-- add the `system` role to `Message`; the `Context` starts with the system message, and `/compact` keeps it in front of the summary;
-- build the system prompt from a base persona (`"You are a coding assistant"`) followed by an `# Environment` section: working directory, platform, date, and, inside a git repository, the current branch and the number of changed files;
-- if the working directory contains an `AGENTS.md` file, append its content under a `# Project instructions (AGENTS.md)` heading;
-- read `AGENTS.md` from a directory passed as a parameter, so tests can use a temporary directory.
+- a `Tool` trait (name, description, JSON schema of the arguments, `execute`) and a `ToolRegistry`;
+- the tools `list_files`, `read_file`, `write_file`, `edit_files`, `grep` and `shell_command` (60-second timeout);
+- send the tool specs in the request and parse the `tool_calls` of the reply; add the `tool` role to `Message`;
+- the agent loop: while the model asks for tools, run them and send the outputs back, stopping after 10 iterations;
+- ask the user for approval (`y/N`) before every tool call, through a `UserChannel` trait; `/yolo on` and `/yolo off` skip the approval;
+- track the tokens used (`usage.total_tokens`) and, above 80% of the context size, replace old tool outputs with a short notice.

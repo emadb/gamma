@@ -65,6 +65,7 @@ impl Llm for Client {
 
 fn to_openai(m: &Message) -> OpenAiMessage {
     let role = match m {
+        Message::System { .. } => "system",
         Message::User { .. } => "user",
         Message::Assistant { .. } => "assistant",
     };

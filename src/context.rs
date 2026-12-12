@@ -2,12 +2,17 @@ use crate::message::Message;
 
 pub struct Context {
     history: Vec<Message>,
+    system_prompt: String,
 }
 
 impl Context {
-    pub fn new() -> Self {
+    pub fn new(system_prompt: &str) -> Self {
+        let system_prompt = system_prompt.to_string();
         Context {
-            history: Vec::new(),
+            history: vec![Message::System {
+                content: system_prompt.clone(),
+            }],
+            system_prompt,
         }
     }
 
@@ -22,6 +27,12 @@ impl Context {
         &self.history
     }
 
+    pub fn push_system(&mut self) {
+        self.history.push(Message::System {
+            content: self.system_prompt.clone(),
+        });
+    }
+
     pub fn push_user(&mut self, prompt: &str) {
         self.history.push(Message::User {
             content: prompt.to_string(),
@@ -34,6 +45,7 @@ impl Context {
 
     pub fn reset(&mut self, summary: &str) {
         self.history.clear();
+        self.push_system();
         self.push_user(summary);
     }
 }

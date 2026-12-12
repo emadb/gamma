@@ -20,9 +20,9 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(llm: Box<dyn Llm>) -> Self {
+    pub fn new(llm: Box<dyn Llm>, system_prompt: &str) -> Self {
         Self {
-            context: Context::new(),
+            context: Context::new(system_prompt),
             llm,
         }
     }

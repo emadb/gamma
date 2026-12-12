@@ -45,6 +45,9 @@ async fn request_body(server: &MockServer) -> Value {
 async fn request_contains_messages_in_openai_format() {
     let server = server_replying(reply(&json!({ "role": "assistant", "content": "ok" }))).await;
     let messages = vec![
+        Message::System {
+            content: "be brief".to_string(),
+        },
         Message::User {
             content: "hi".to_string(),
         },
@@ -61,6 +64,7 @@ async fn request_contains_messages_in_openai_format() {
     assert_eq!(
         body["messages"],
         json!([
+            { "role": "system", "content": "be brief" },
             { "role": "user", "content": "hi" },
             { "role": "assistant", "content": "hello" }
         ])
