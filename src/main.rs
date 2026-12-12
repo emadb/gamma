@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gamma::{
-    Agent, Client, TerminalChannel, build_system_prompt,
+    Agent, Client, SessionStore, TerminalChannel, build_system_prompt,
     tools::{Edit, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -18,11 +18,14 @@ const CONTEXT_SIZE: u32 = 32000;
 const LLM_URL: &str = "http://localhost:8080/v1/";
 const MODEL_NAME: &str = "gemma-4";
 
+const SESSIONS_DIR: &str = ".gamma/sessions";
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!("Hello, I'm Gamma, how can I help you today?");
 
     let system_prompt = build_system_prompt(SYSTEM_PROMPT, Path::new("."));
+    let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
 
     let mut tools = ToolRegistry::new();
     tools.register(Ls::new(std::env::current_dir()?));
@@ -36,7 +39,14 @@ async fn main() -> anyhow::Result<()> {
 
     let terminal = Arc::new(TerminalChannel::new());
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
-    let mut agent = Agent::new(llm, terminal.clone(), &system_prompt, tools, CONTEXT_SIZE);
+    let mut agent = Agent::new(
+        llm,
+        terminal.clone(),
+        &system_prompt,
+        tools,
+        CONTEXT_SIZE,
+        session_store,
+    );
 
     let mut rl = rustyline::DefaultEditor::new()?;
 
@@ -63,6 +73,15 @@ async fn main() -> anyhow::Result<()> {
             "/yolo off" => {
                 terminal.set_yolo_off();
                 terminal.info("[YOLO mode off]");
+            }
+            "/resume" => {
+                let result = agent.resume()?;
+                let msg = if let Some(_r) = result {
+                    "[Session restored]"
+                } else {
+                    "[Session not found]"
+                };
+                terminal.info(msg);
             }
             prompt => chat(&mut agent, prompt, &terminal).await,
         }

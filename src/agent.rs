@@ -2,6 +2,7 @@ use crate::{
     context::Context,
     llm::Llm,
     message::{Completion, Message, ToolCall},
+    session_store::SessionStore,
     tools::{ToolRegistry, ToolResult},
     user_channel::Channel,
 };
@@ -22,6 +23,7 @@ pub struct Agent {
     llm: Box<dyn Llm>,
     tools: ToolRegistry,
     user_channel: Channel,
+    session_store: SessionStore,
 }
 
 impl Agent {
@@ -31,12 +33,14 @@ impl Agent {
         system_prompt: &str,
         tools: ToolRegistry,
         context_size: u32,
+        session_store: SessionStore,
     ) -> Self {
         Self {
             context: Context::new(system_prompt, context_size),
             llm,
             tools,
             user_channel,
+            session_store,
         }
     }
 
@@ -47,6 +51,7 @@ impl Agent {
         if result.is_err() {
             self.context.truncate(checkpoint);
         }
+        self.session_store.save(self.context.messages())?;
         result
     }
 
@@ -59,6 +64,15 @@ impl Agent {
         self.context.reset(completion.content.as_str());
 
         Ok(())
+    }
+
+    pub fn resume(&mut self) -> anyhow::Result<Option<String>> {
+        let result: Option<(String, Vec<Message>)> = self.session_store.load()?;
+        if let Some((file, history)) = result {
+            self.context.restore(history);
+            return Ok(Some(file));
+        }
+        Ok(None)
     }
 
     async fn run_turn(&mut self) -> anyhow::Result<String> {
