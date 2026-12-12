@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::message::ToolCall;
 
 pub trait UserChannel: Send + Sync {
+    fn print_token(&self, token: &str);
     fn ask_permission(&self, call: &ToolCall) -> bool;
 }
 
@@ -34,6 +35,11 @@ impl TerminalChannel {
 }
 
 impl UserChannel for TerminalChannel {
+    fn print_token(&self, token: &str) {
+        print!("{token}");
+        let _ = std::io::stdout().flush();
+    }
+
     fn ask_permission(&self, call: &ToolCall) -> bool {
         if self.yolo_on.load(Ordering::Relaxed) {
             return true;

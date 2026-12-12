@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use gamma::tools::ToolSpec;
 use gamma::{Client, Completion, Llm, Message, ToolCall};
 use serde_json::{Value, json};
@@ -19,11 +21,18 @@ fn client(server: &MockServer) -> Client {
     Client::new(&format!("{}/v1/", server.uri()), "test-model", None)
 }
 
+fn sse(chunks: &[Value]) -> ResponseTemplate {
+    let mut body: String = chunks.iter().map(|c| format!("data: {c}\n\n")).collect();
+    body.push_str("data: [DONE]\n\n");
+
+    ResponseTemplate::new(200).set_body_raw(body, "text/event-stream")
+}
+
 fn reply(message: &Value) -> ResponseTemplate {
-    ResponseTemplate::new(200).set_body_json(json!({
-        "choices": [{ "index": 0, "message": message }],
-        "usage": { "total_tokens": 123 }
-    }))
+    sse(&[
+        json!({ "choices": [{ "index": 0, "delta": message }] }),
+        json!({ "choices": [], "usage": { "total_tokens": 123 } }),
+    ])
 }
 
 fn user(content: &str) -> Vec<Message> {
@@ -33,7 +42,7 @@ fn user(content: &str) -> Vec<Message> {
 }
 
 async fn send(server: &MockServer, messages: &[Message]) -> anyhow::Result<Completion> {
-    client(server).send(messages, &[]).await
+    client(server).send(messages, &[], &|_| {}).await
 }
 
 async fn request_body(server: &MockServer) -> Value {
@@ -72,10 +81,13 @@ async fn request_contains_messages_and_tools_in_openai_format() {
         parameters: json!({ "type": "object" }),
     }];
 
-    client(&server).send(&messages, &tools).await.unwrap();
+    client(&server)
+        .send(&messages, &tools, &|_| {})
+        .await
+        .unwrap();
 
     let body = request_body(&server).await;
-    assert_eq!(body["stream"], false);
+    assert_eq!(body["stream"], true);
     assert_eq!(
         body["messages"],
         json!([
@@ -118,11 +130,32 @@ async fn text_reply_becomes_a_completion() {
 }
 
 #[tokio::test]
+async fn streamed_tokens_are_passed_on_in_order() {
+    let server = server_replying(sse(&[
+        json!({ "choices": [{ "index": 0, "delta": { "role": "assistant", "content": "Hel" } }] }),
+        json!({ "choices": [{ "index": 0, "delta": { "content": "lo" } }] }),
+    ]))
+    .await;
+    let tokens = Mutex::new(Vec::new());
+
+    let completion = client(&server)
+        .send(&user("hi"), &[], &|t| {
+            tokens.lock().unwrap().push(t.to_string())
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(*tokens.lock().unwrap(), ["Hel", "lo"]);
+    assert_eq!(completion.content, "Hello");
+}
+
+#[tokio::test]
 async fn tool_calls_reply_becomes_tool_calls() {
     let server = server_replying(reply(&json!({
         "role": "assistant",
         "content": null,
         "tool_calls": [{
+            "index": 0,
             "id": "call-9",
             "type": "function",
             "function": { "name": "read_file", "arguments": "{\"file_name\":\"a.txt\"}" }
@@ -167,7 +200,7 @@ async fn unreachable_server_is_an_error() {
     let client = client(&server);
     drop(server);
 
-    let result = client.send(&user("hi"), &[]).await;
+    let result = client.send(&user("hi"), &[], &|_| {}).await;
 
     assert!(result.is_err());
 }

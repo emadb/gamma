@@ -60,7 +60,7 @@ impl Agent {
         messages.push(Message::User {
             content: SUMMARY_PROMPT.to_string(),
         });
-        let completion = self.llm.send(&messages, &[]).await?;
+        let completion = self.llm.send(&messages, &[], &|_| {}).await?;
         self.context.reset(completion.content.as_str());
 
         Ok(())
@@ -85,7 +85,9 @@ impl Agent {
                 total_tokens,
             } = self
                 .llm
-                .send(self.context.messages(), &self.tools.specs())
+                .send(self.context.messages(), &self.tools.specs(), &|t| {
+                    self.user_channel.print_token(t)
+                })
                 .await?;
 
             self.context.update_tokens(total_tokens);

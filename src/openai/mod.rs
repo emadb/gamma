@@ -11,19 +11,40 @@ struct ChatRequest {
     model: String,
     messages: Vec<OpenAiMessage>,
     stream: bool,
+    stream_options: serde_json::Value,
     tools: serde_json::Value,
 }
 
 // RESPONSE
 #[derive(Debug, Deserialize)]
-struct OpenAiResponse {
-    choices: Vec<Choice>,
-    usage: Usage,
+struct Chunk {
+    choices: Vec<ChunkChoice>,
+    usage: Option<Usage>,
 }
 
 #[derive(Debug, Deserialize)]
-struct Choice {
-    message: OpenAiMessage,
+struct ChunkChoice {
+    delta: Delta,
+}
+
+#[derive(Debug, Deserialize)]
+struct Delta {
+    content: Option<String>,
+    #[serde(default)]
+    tool_calls: Vec<ToolCallDelta>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ToolCallDelta {
+    index: usize,
+    id: Option<String>,
+    function: FunctionDelta,
+}
+
+#[derive(Debug, Deserialize)]
+struct FunctionDelta {
+    name: Option<String>,
+    arguments: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

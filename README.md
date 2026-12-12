@@ -29,6 +29,7 @@ git switch 04-system-prompt
 
 ## Features
 
+- **Streaming**: the model's answer is printed token by token as it arrives (server-sent events).
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
 - **Shell execution**: run shell commands, with a 60-second timeout.
@@ -48,6 +49,7 @@ git switch 04-system-prompt
 - **HTTP**: Reqwest
 - **Serialization**: Serde / Schemars
 - **Search**: `grep` and `ignore` crates (the ripgrep libraries)
+- **Streaming**: `reqwest-sse`, `tokio-stream`
 - **CLI**: Rustyline (line editing and history), Console
 - **Tests**: Wiremock (fake HTTP server)
 
@@ -109,13 +111,13 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 src/
   main.rs            CLI loop and commands
   user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
-                     tool approval prompt, info and error messages
+                     streamed tokens, tool approval prompt, info and error messages
   agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
   session_store.rs   Session persistence in .gamma/sessions/
   system_prompt.rs   System prompt built from AGENTS.md
   llm.rs             `Llm` trait (port to the model provider)
-  openai/            OpenAI-compatible client (adapter)
+  openai/            OpenAI-compatible streaming client (adapter)
   tools/             Tool trait, registry and tool implementations
 tests/
   agent.rs           Agent loop, compact and session tests with a fake LLM
@@ -151,11 +153,19 @@ The settings are constants in `src/main.rs`:
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Next step: streaming
+## Next step: skills
 
-Today the reply appears only when the model has finished. Print it token by token as it arrives:
+A skill is a directory under `.gamma/skills/` that contains a `SKILL.md` file with a YAML front matter:
 
-- send `"stream": true` and `"stream_options": { "include_usage": true }` in the request;
-- read the response as server-sent events (`reqwest-sse`, `tokio-stream`): each `data:` line is a chunk with a `delta`, the stream ends with `data: [DONE]`, and the last chunk carries the `usage`;
-- add an `on_token` callback to `Llm::send` and a `print_token` method to `UserChannel`, so the agent prints each token as soon as it arrives;
-- tool calls arrive in pieces too: merge the deltas by `index`, concatenating the `arguments` strings.
+```markdown
+---
+name: code-review
+description: Review the changes since a fixed point ...
+---
+
+Instructions for the task...
+```
+
+- At startup, find every `.gamma/skills/*/SKILL.md` and read `name` and `description` from its front matter; skip files without one.
+- Append a `# Skills` section to the system prompt that lists each skill's name, description and path, and tells the model to read the `SKILL.md` with `read_file` when a task matches.
+- The skill body is not loaded into the prompt: the model reads it only when needed.
