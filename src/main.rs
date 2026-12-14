@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use crossterm::style::Stylize;
 use gamma::{
-    Agent, Client, PromptHelper, SessionStore, TerminalChannel, build_system_prompt,
+    Agent, Client, PromptHelper, SKILLS_DIR, SessionStore, TerminalChannel, build_system_prompt,
+    get_skill, load_skills, parse_skill_command,
     tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WebFetch, WriteFile},
 };
 use rustyline::error::ReadlineError;
@@ -66,7 +67,8 @@ async fn main() -> anyhow::Result<()> {
 
     let cwd = std::env::current_dir()?;
 
-    let system_prompt = build_system_prompt(SYSTEM_PROMPT, cwd.as_path());
+    let skills = load_skills(&cwd.join(SKILLS_DIR));
+    let system_prompt = build_system_prompt(SYSTEM_PROMPT, cwd.as_path(), &skills);
     let session_store = SessionStore::new(Path::new(SESSIONS_DIR))?;
 
     let mut tools = ToolRegistry::new();
@@ -130,7 +132,14 @@ async fn main() -> anyhow::Result<()> {
                 };
                 terminal.info(msg);
             }
-            prompt => chat(&mut agent, prompt, &terminal).await,
+            prompt => {
+                if let Some((name, args)) = parse_skill_command(prompt) {
+                    let skill_prompt = get_skill(&skills, name, args).await;
+                    chat(&mut agent, &skill_prompt, &terminal).await
+                } else {
+                    chat(&mut agent, prompt, &terminal).await
+                }
+            }
         }
     }
     Ok(())

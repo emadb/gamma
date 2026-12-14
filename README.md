@@ -100,6 +100,7 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 |------------|--------------------------------------------------------------------|
 | `/compact` | Summarize the conversation and restart the context from the summary. |
 | `/resume`  | Restore the most recent session saved in `.gamma/sessions/`.        |
+| `/skill <name> [prompt]` | Run a skill explicitly, with an optional prompt (see [Skills](#skills)). |
 | `/yolo on` | Approve every tool call without asking (use with care: shell commands run unchecked). |
 | `/yolo off` | Ask for approval before every tool call again (the default).       |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
@@ -152,6 +153,8 @@ Instructions for the task...
 
 At startup Gamma lists every skill's name, description and path in the system prompt. When a request matches a skill's description, the model reads the `SKILL.md` with `read_file` and follows it. Files referenced inside a skill are relative to the skill's directory.
 
+`/skill <name> [prompt]` runs a skill explicitly: Gamma reads its `SKILL.md` again, and sends the model one message with the skill's instructions (without the front matter), its directory and the text after the name, if any. Without a name, or with an unknown one, Gamma prints the available skills and sends nothing.
+
 ## Project Layout
 
 ```
@@ -166,7 +169,7 @@ src/
   context.rs         Conversation history, token tracking, pruning
   session_store.rs   Session persistence in .gamma/sessions/
   system_prompt.rs   System prompt built from AGENTS.md and skills
-  skills.rs          SKILL.md discovery and parsing
+  skills.rs          SKILL.md discovery and parsing, `/skill` command parsing and message
   llm.rs             `Llm` trait (port to the model provider)
   openai/            OpenAI-compatible streaming client (adapter)
   tools/             Tool trait, registry, path resolution and tool implementations
@@ -176,10 +179,11 @@ tests/
   web_fetch.rs       web_fetch tests against a fake HTTP server (wiremock)
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
   system_prompt.rs   AGENTS.md and skills in the system prompt
+  skills.rs          `/skill` command parsing and the explicit skill message
   common/            Shared test helpers (temporary directory)
 ```
 
-Tests never touch the repo's `.gamma/` directory: sessions, `AGENTS.md` and skills are read from a temporary directory passed to `SessionStore::new` and `build_system_prompt`.
+Tests never touch the repo's `.gamma/` directory: sessions, `AGENTS.md` and skills are read from a temporary directory passed to `SessionStore::new`, `load_skills` and `build_system_prompt`.
 
 ## Configuration
 

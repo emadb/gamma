@@ -1,11 +1,16 @@
 use std::fs;
 
-use gamma::build_system_prompt;
+use gamma::{SKILLS_DIR, build_system_prompt, load_skills};
 
 mod common;
 use common::TempDir;
 
 const BASE: &str = "You are a developer";
+
+fn prompt_for(dir: &TempDir) -> String {
+    let skills = load_skills(&dir.path().join(SKILLS_DIR));
+    build_system_prompt(BASE, dir.path(), &skills)
+}
 
 fn write_skill(dir: &TempDir, name: &str, content: &str) {
     let skill_dir = dir.path().join(".gamma/skills").join(name);
@@ -17,7 +22,7 @@ fn write_skill(dir: &TempDir, name: &str, content: &str) {
 fn without_instructions_and_skills_the_prompt_is_base_and_environment() {
     let dir = TempDir::new("prompt-empty");
 
-    let prompt = build_system_prompt(BASE, dir.path());
+    let prompt = prompt_for(&dir);
 
     assert!(prompt.starts_with(BASE), "{prompt}");
     assert!(
@@ -33,7 +38,7 @@ fn agents_md_is_appended_to_the_base() {
     let dir = TempDir::new("prompt-agents");
     fs::write(dir.path().join("AGENTS.md"), "Use tabs.").unwrap();
 
-    let prompt = build_system_prompt(BASE, dir.path());
+    let prompt = prompt_for(&dir);
 
     assert!(prompt.starts_with(BASE), "{prompt}");
     assert!(
@@ -56,7 +61,7 @@ fn skills_are_listed_with_description_and_path() {
         "---\nname: deploy\ndescription: Deploy the app\n---\n",
     );
 
-    let prompt = build_system_prompt(BASE, dir.path());
+    let prompt = prompt_for(&dir);
 
     let skills = dir.path().join(".gamma/skills");
     assert!(prompt.contains("# Skills"), "{prompt}");
@@ -83,7 +88,7 @@ fn skill_without_front_matter_is_skipped() {
     write_skill(&dir, "broken", "no front matter here");
     fs::create_dir_all(dir.path().join(".gamma/skills/empty")).unwrap();
 
-    let prompt = build_system_prompt(BASE, dir.path());
+    let prompt = prompt_for(&dir);
 
     assert!(!prompt.contains("# Skills"), "{prompt}");
 }
@@ -98,7 +103,7 @@ fn instructions_and_skills_are_combined() {
         "---\nname: review\ndescription: Review\n---\n",
     );
 
-    let prompt = build_system_prompt(BASE, dir.path());
+    let prompt = prompt_for(&dir);
 
     let instructions = prompt.find("Use tabs.").unwrap();
     let skills = prompt.find("# Skills").unwrap();
