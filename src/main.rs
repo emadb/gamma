@@ -133,11 +133,13 @@ async fn main() -> anyhow::Result<()> {
                 terminal.info(msg);
             }
             prompt => {
-                if let Some((name, args)) = parse_skill_command(prompt) {
-                    let skill_prompt = get_skill(&skills, name, args).await;
-                    chat(&mut agent, &skill_prompt, &terminal).await
-                } else {
-                    chat(&mut agent, prompt, &terminal).await
+                let message = match parse_skill_command(prompt) {
+                    Some((name, args)) => get_skill(&skills, name, args).await,
+                    None => Some(prompt.to_string()),
+                };
+
+                if let Some(message) = message {
+                    chat(&mut agent, &message, &terminal).await
                 }
             }
         }
