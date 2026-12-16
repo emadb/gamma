@@ -50,9 +50,9 @@ in the project directory.
 
 // LOCAL
 const LLM_URL: &str = "http://localhost:8080/v1/";
-const MODEL_NAME: &str = "inklink2";
+const MODEL_NAME: &str = "Gemma4";
 
-const CONTEXT_SIZE: u32 = 32000;
+const CONTEXT_SIZE: u32 = 128000;
 const SESSIONS_DIR: &str = ".gamma/sessions";
 
 #[tokio::main]
