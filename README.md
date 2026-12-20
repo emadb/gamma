@@ -31,6 +31,9 @@ git switch 04-system-prompt
 
 - **Streaming**: the model's answer is printed token by token as it arrives (server-sent events).
 - **Colored terminal UI**: the `Γ` prompt, user input, info, errors and approval requests use distinct colors.
+- **Prompt completion**: `Tab` completes slash commands and skill names. Type `@` followed by part of a filename and press `Tab` to fuzzy-search project files; the selected reference is inserted as a plain relative path. Hidden files and ignored files are excluded.
+- **Expandable tool output**: tool results show their tool name and a compact preview by default. `/tools expand` replays the last turn's full displayed results and expands future results; `/tools collapse` returns to compact previews. This does not change the output sent to the model.
+- **Session browser**: `/sessions` lists saved sessions newest first with the first prompt and message count; `/resume` lets you choose one without losing the original session file.
 - **File system tools**: list, read, write and edit files.
 - **Search**: ripgrep-style search across the project (respects `.gitignore`).
 - **Web pages**: `web_fetch` downloads a page (documentation, README, API reference); HTML is converted to Markdown, other content is returned as is.
@@ -45,7 +48,7 @@ git switch 04-system-prompt
   - a tool output longer than 20,000 characters is truncated (first quarter and last three quarters are kept) and the full output is saved to `.gamma/tool-output/<call-id>.txt`, so the model can read it with `read_file`;
   - when usage exceeds 80% of the context size, old tool outputs are pruned (the 10 most recent messages are kept intact);
   - `/compact` replaces the whole conversation with a model-written summary.
-- **Sessions**: the conversation is saved after every turn to `.gamma/sessions/`, and `/resume` restores the most recent session.
+- **Sessions**: the conversation is saved after every turn to `.gamma/sessions/`; resume a selected session or use `/resume latest` for the most recent one.
 - **Tool loop limit**: a single turn stops after 50 tool iterations; send another message to continue.
 - **Errors the model can act on**: an unknown tool name returns the list of available tools, and invalid arguments return the expected JSON schema.
 
@@ -98,12 +101,26 @@ Type a request, for example "List the files in the src directory" or "Add a new 
 
 | Command    | Description                                                        |
 |------------|--------------------------------------------------------------------|
+| `/help` | Show commands and input shortcuts. |
 | `/compact` | Summarize the conversation and restart the context from the summary. |
-| `/resume`  | Restore the most recent session saved in `.gamma/sessions/`.        |
+| `/sessions` | List saved sessions with IDs, prompt previews and message counts. |
+| `/resume` | List sessions and select a number; Enter or Ctrl+C cancels. |
+| `/resume <id>` | Restore a session ID from `/sessions` (without the `.json` suffix). |
+| `/resume latest` | Restore the most recent session. |
+| `/tools` or `/tools expand` | Replay the last turn's tool results and expand future results. |
+| `/tools collapse` | Replay compact previews and collapse future results (the default). |
 | `/skill <name> [prompt]` | Run a skill explicitly, with an optional prompt (see [Skills](#skills)). |
 | `/yolo on` | Approve every tool call without asking (use with care: shell commands run unchecked). |
 | `/yolo off` | Ask for approval before every tool call again (the default).       |
 | `/quit`    | Exit (`Ctrl+C` and `Ctrl+D` work too).                               |
+
+### Interactive UX
+
+Press `Tab` to complete a slash command or a name after `/skill `. For file references, type for example `Read @srcma` and press `Tab`: Gamma matches the query characters in order against relative paths. Multiple matches use Rustyline's completion menu. Paths containing whitespace are excluded to avoid inserting ambiguous references. Completion inserts only a path, not file contents; the agent can read it with its normal tools.
+
+Tool previews show at most five lines, with at most 160 characters per line. Use `/tools expand` after a turn to inspect its results, including errors. Results longer than the existing 20,000-character context limit still point to the saved full output. Expansion is a scrollback replay, not an in-place fullscreen toggle.
+
+The session picker shows the first user prompt (up to 80 characters), not the complete transcript. Selecting a session continues its history in the current run's session file, leaving the source intact. Existing JSON sessions remain compatible; unreadable or malformed sessions are reported explicitly.
 
 ### Multi-line input
 
@@ -164,10 +181,10 @@ src/
   message.rs         `Message`, `ToolCall` and `Completion` types
   user_channel.rs    `UserChannel` trait (port to the user) and its terminal adapter:
                      streamed tokens, tool approval prompt, info and error messages
-  highlighter.rs     Rustyline helper that colors the prompt and the input line
+  highlighter.rs     Rustyline helper: prompt colors, command/skill and fuzzy file completion
   agent.rs           Agent loop: model calls, tool execution, compact, resume
   context.rs         Conversation history, token tracking, pruning
-  session_store.rs   Session persistence in .gamma/sessions/
+  session_store.rs   Session persistence, listing and selection in .gamma/sessions/
   system_prompt.rs   System prompt built from AGENTS.md and skills
   skills.rs          SKILL.md discovery and parsing, `/skill` command parsing and message
   llm.rs             `Llm` trait (port to the model provider)
@@ -180,6 +197,7 @@ tests/
   openai_client.rs   OpenAI client tests against a fake HTTP server (wiremock)
   system_prompt.rs   AGENTS.md and skills in the system prompt
   skills.rs          `/skill` command parsing and the explicit skill message
+  ux.rs              Prompt completion, tool previews and session browser tests
   common/            Shared test helpers (temporary directory)
 ```
 

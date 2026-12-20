@@ -560,6 +560,33 @@ async fn resume_without_a_saved_session_keeps_the_conversation() {
 }
 
 #[tokio::test]
+async fn selected_session_is_used_and_invalid_selection_preserves_history() {
+    let sessions = TempDir::new("selected-session");
+    write_session(
+        &sessions,
+        "session-100.json",
+        &[Message::User {
+            content: "chosen".into(),
+        }],
+    );
+    write_session(
+        &sessions,
+        "session-200.json",
+        &[Message::User {
+            content: "latest".into(),
+        }],
+    );
+    let llm = FakeLlm::new(vec![text("continued")]);
+    let mut agent = agent(&llm, allow(), &sessions);
+
+    agent.resume_session("session-100").unwrap();
+    assert!(agent.resume_session("missing").is_err());
+    agent.chat("next").await.unwrap();
+    assert_eq!(llm.messages(0)[0].content(), "chosen");
+    assert_eq!(llm.messages(0)[1].content(), "next");
+}
+
+#[tokio::test]
 async fn resume_picks_the_most_recent_session() {
     let sessions = TempDir::new("sessions");
     let user = |content: &str| Message::User {
