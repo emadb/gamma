@@ -8,7 +8,16 @@ use gamma::{
     tools::{EditFile, Grep, Ls, ReadFile, ShellCommand, ToolRegistry, WebFetch, WriteFile},
 };
 use rustyline::error::ReadlineError;
-use rustyline::{Cmd, KeyCode, KeyEvent, Modifiers};
+use rustyline::{Cmd, KeyCode, KeyEvent, Modifiers, history::DefaultHistory};
+
+const HELP: &str = "\
+Tab: complete commands, skill names, or @file references (fuzzy search).
+Alt+Enter / Ctrl+J: insert a newline.
+/sessions: list saved sessions with prompt previews.
+/resume: choose a saved session; /resume <id> or /resume latest also work.
+/tools expand | collapse: replay the last turn's tool output and set future display.
+/compact: summarize context. /skill <name> [prompt]: run a skill.
+/yolo on | off: toggle approval. /quit: exit.";
 
 const SYSTEM_PROMPT: &str = "
 You are Gamma, a coding agent running in the user's terminal. You help with software
@@ -83,6 +92,7 @@ async fn main() -> anyhow::Result<()> {
     let api_key = std::env::var("API_KEY").ok();
 
     let terminal = Arc::new(TerminalChannel::new());
+    terminal.info("Tab completes commands and @files. /help shows shortcuts and commands.");
     let llm = Box::new(Client::new(LLM_URL, MODEL_NAME, api_key));
     let mut agent = Agent::new(
         llm,
@@ -94,12 +104,15 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let mut rl = rustyline::Editor::new()?;
-    rl.set_helper(Some(PromptHelper));
+    rl.set_helper(Some(PromptHelper::new(
+        cwd,
+        skills.iter().map(|skill| skill.name.clone()).collect(),
+    )));
     rl.bind_sequence(KeyEvent(KeyCode::Enter, Modifiers::ALT), Cmd::Newline);
     rl.bind_sequence(KeyEvent::ctrl('J'), Cmd::Newline);
 
     loop {
-        println!("");
+        println!();
         let prompt = match rl.readline("Γ ") {
             Ok(line) => line,
             Err(ReadlineError::Interrupted | ReadlineError::Eof) => break,
@@ -113,9 +126,14 @@ async fn main() -> anyhow::Result<()> {
 
         match prompt.trim() {
             "/quit" => break,
+            "/help" => terminal.info(HELP),
             "" => continue,
-            "/compact" => agent.compact().await?,
-            "/yolo" => {
+            "/compact" => {
+                if let Err(error) = agent.compact().await {
+                    terminal.error(&format!("error: {error:#}"));
+                }
+            }
+            "/yolo" | "/yolo on" => {
                 terminal.set_yolo_on();
                 terminal.info("[YOLO mode on]");
             }
@@ -123,14 +141,34 @@ async fn main() -> anyhow::Result<()> {
                 terminal.set_yolo_off();
                 terminal.info("[YOLO mode off]");
             }
-            "/resume" => {
-                let result = agent.resume()?;
-                let msg = if let Some(_r) = result {
-                    "[Session restored]"
-                } else {
-                    "[Session not found]"
-                };
-                terminal.info(msg);
+            "/sessions" | "/resume" => {
+                if let Err(error) =
+                    select_session(&mut agent, &mut rl, &terminal, prompt.trim() == "/resume")
+                {
+                    terminal.error(&format!("error: {error:#}"));
+                }
+            }
+            "/resume latest" => match agent.resume() {
+                Ok(Some(_)) => {
+                    terminal.begin_turn();
+                    terminal.info("[Session restored]");
+                }
+                Ok(None) => terminal.info("[Session not found]"),
+                Err(error) => terminal.error(&format!("error: {error:#}")),
+            },
+            "/tools" | "/tools expand" => terminal.show_tools(true),
+            "/tools collapse" => terminal.show_tools(false),
+            prompt if prompt.starts_with("/resume ") => {
+                match agent.resume_session(prompt.trim_start_matches("/resume ").trim()) {
+                    Ok(()) => {
+                        terminal.begin_turn();
+                        terminal.info("[Session restored]");
+                    }
+                    Err(error) => terminal.error(&format!("error: {error:#}")),
+                }
+            }
+            prompt if prompt.starts_with('/') && parse_skill_command(prompt).is_none() => {
+                terminal.error("Unknown command. Use /help or Tab to see available commands.");
             }
             prompt => {
                 let message = match parse_skill_command(prompt) {
@@ -148,8 +186,53 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn chat(agent: &mut Agent, line: &str, terminal: &Arc<TerminalChannel>) {
+    terminal.begin_turn();
     match agent.chat(line).await {
         Ok(_) => terminal.info(""),
         Err(e) => terminal.error(&format!("error: {e:#}")),
     }
+}
+
+fn select_session(
+    agent: &mut Agent,
+    rl: &mut rustyline::Editor<PromptHelper, DefaultHistory>,
+    terminal: &TerminalChannel,
+    select: bool,
+) -> anyhow::Result<()> {
+    let sessions = agent.sessions()?;
+    if sessions.is_empty() {
+        terminal.info("[No saved sessions]");
+        return Ok(());
+    }
+    for (index, session) in sessions.iter().enumerate() {
+        terminal.info(&format!(
+            "{}. {} ({} messages)\n   {}",
+            index + 1,
+            session.id,
+            session.messages,
+            session.preview
+        ));
+    }
+    if !select {
+        return Ok(());
+    }
+    let choice = match rl.readline("Session number (Enter cancels): ") {
+        Ok(choice) => choice,
+        Err(ReadlineError::Interrupted | ReadlineError::Eof) => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    if choice.trim().is_empty() {
+        return Ok(());
+    }
+    let session = choice
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .and_then(|n| n.checked_sub(1))
+        .and_then(|index| sessions.get(index))
+        .ok_or_else(|| anyhow::anyhow!("Invalid session number"))?;
+    agent.resume_session(&session.id)?;
+    terminal.begin_turn();
+    terminal.info(&format!("[Session restored: {}]", session.preview));
+    Ok(())
 }

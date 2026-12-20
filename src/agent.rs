@@ -2,7 +2,7 @@ use crate::{
     context::Context,
     llm::Llm,
     message::{Completion, Message, ToolCall},
-    session_store::SessionStore,
+    session_store::{SessionInfo, SessionStore},
     tools::{ToolRegistry, ToolResult},
     user_channel::Channel,
 };
@@ -75,6 +75,16 @@ impl Agent {
         Ok(None)
     }
 
+    pub fn sessions(&self) -> anyhow::Result<Vec<SessionInfo>> {
+        self.session_store.list()
+    }
+
+    pub fn resume_session(&mut self, id: &str) -> anyhow::Result<()> {
+        let history = self.session_store.load_id(id)?;
+        self.context.restore(history);
+        Ok(())
+    }
+
     async fn run_turn(&mut self) -> anyhow::Result<String> {
         for _ in 0..MAX_ITERATIONS {
             self.context.prune_tool_outputs();
@@ -100,7 +110,7 @@ impl Agent {
 
             for t in tool_calls {
                 let result = self.execute_tool(&t).await;
-                self.user_channel.print_tool(&result.content);
+                self.user_channel.print_tool_result(&t, &result.content);
                 self.context.push_tool(result);
             }
         }
