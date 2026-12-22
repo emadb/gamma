@@ -107,11 +107,11 @@ async fn ls_lists_files_and_directories() {
 
     assert!(output.starts_with("2 entries"), "{output}");
     assert!(
-        output.contains("📄 ./a.txt") || output.contains("📄 a.txt"),
+        output.contains(" ./a.txt") || output.contains(" a.txt"),
         "{output}"
     );
     assert!(
-        output.contains("📁 ./sub") || output.contains("📁 sub"),
+        output.contains("d ./sub") || output.contains("d sub"),
         "{output}"
     );
 }
@@ -142,7 +142,7 @@ async fn ls_truncates_after_500_entries() {
         .unwrap();
 
     assert!(output.starts_with("501 entries"), "{output}");
-    assert_eq!(output.matches("📄").count(), 500);
+    assert_eq!(output.matches("  ").count(), 500);
     assert!(output.ends_with("(truncated at 500 entries)"), "{output}");
 }
 

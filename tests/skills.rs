@@ -49,11 +49,12 @@ fn skill_prompt_contains_body_and_request() {
     let prompt = skill_prompt(&skills[0], "check main.rs");
 
     assert!(
-        prompt.contains("<skill name=\"review\">\nRead checklist.md, then review.\n</skill>"),
-        "{prompt}"
+        prompt.expect("{prompt}").contains("<skill name=\"review\">\nRead checklist.md, then review.\n</skill>"),
     );
-    assert!(!prompt.contains("description: Review a diff"), "{prompt}");
-    assert!(prompt.ends_with("check main.rs"), "{prompt}");
+    let prompt = skill_prompt(&skills[0], "check main.rs");
+    assert!(!prompt.expect("{prompt}").contains("description: Review a diff"));
+    let prompt = skill_prompt(&skills[0], "check main.rs");
+    assert!(prompt.expect("{prompt}").ends_with("check main.rs"));
 }
 
 #[test]
@@ -70,5 +71,5 @@ fn skill_prompt_without_request_ends_with_the_skill() {
 
     let prompt = skill_prompt(&skills[0], "");
 
-    assert!(prompt.trim_end().ends_with("</skill>"), "{prompt}");
+    assert!(prompt.expect("{prompt}").trim_end().ends_with("</skill>"));
 }
